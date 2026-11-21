@@ -10,8 +10,10 @@ class ClaimInvestigationState(TypedDict):
     customer_name: str
     claim_number: str
     claim_amount: float
+    estimated_damage_amount: float
     incident_date: str
     incident_description: str
+    third_party_involved: bool
     
     # Ingested and classified document data
     extracted_by_doc: Dict[str, Dict[str, Any]]
@@ -24,6 +26,11 @@ class ClaimInvestigationState(TypedDict):
     
     # RAG clauses
     retrieved_clauses: List[Dict[str, Any]]
+    
+    # Anomaly Detection & Complexity
+    ml_anomaly_result: Dict[str, Any]
+    complexity_level: str
+    complexity_reasons: List[str]
     
     # Risk assessment outputs
     risk_score: float

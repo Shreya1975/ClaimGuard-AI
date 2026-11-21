@@ -122,7 +122,7 @@ export const AuditHistory: React.FC = () => {
                       {log.action.replace(/_/g, ' ')}
                     </div>
                     <span className="text-[11px] text-slate-400 font-mono">
-                      {new Date(log.created_at).toLocaleString()}
+                      {new Date(log.created_at || log.timestamp || Date.now()).toLocaleString()}
                     </span>
                   </div>
 

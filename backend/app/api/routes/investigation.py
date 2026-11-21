@@ -1,5 +1,5 @@
 from typing import List, Dict, Any, Optional
-from fastapi import APIRouter, Depends, HTTPException, status, BackgroundTasks
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.database.session import get_db
@@ -8,11 +8,13 @@ from app.models.agent_finding import AgentFinding
 from app.models.agent_run import AgentRun
 from app.models.risk_assessment import RiskAssessment
 from app.models.investigation_report import InvestigationReport
+from app.models.audit_log import AuditLog
 from app.schemas.investigation import (
     AgentFindingResponse,
     AgentRunResponse,
     InvestigationReportResponse,
-    InvestigationStatusResponse
+    InvestigationStatusResponse,
+    FindingActionRequest
 )
 from app.schemas.risk import RiskAssessmentResponse
 from app.workflows.graph import execute_claim_investigation
@@ -38,14 +40,14 @@ def trigger_investigation(
             detail="Cannot investigate claim without uploaded supporting documents. Please upload documents first."
         )
 
-    # Clean old findings & reports before re-running
+    # Clean old findings before re-running
     db.query(AgentFinding).filter(AgentFinding.claim_id == claim_id).delete()
     db.commit()
 
     claim.status = "investigating"
     db.commit()
 
-    # Execute LangGraph Multi-Agent Workflow synchronously for deterministic return, or background
+    # Execute LangGraph Multi-Agent Workflow
     try:
         final_state = execute_claim_investigation(
             claim_id=claim.id,
@@ -65,7 +67,6 @@ def trigger_investigation(
             detail=f"Investigation workflow failed: {str(e)}"
         )
 
-    # Fetch updated claim, findings, risk assessment, report
     db.refresh(claim)
     findings = db.query(AgentFinding).filter(AgentFinding.claim_id == claim_id).all()
     runs = db.query(AgentRun).filter(AgentRun.claim_id == claim_id).all()
@@ -74,9 +75,11 @@ def trigger_investigation(
 
     return {
         "status": claim.status,
-        "message": "Investigation completed successfully via LangGraph Multi-Agent System",
+        "message": "Investigation completed successfully via LangGraph 5-Agent System",
         "risk_score": ra.risk_score if ra else 0.0,
         "risk_category": ra.risk_category if ra else "low",
+        "complexity_level": claim.complexity_level or "low",
+        "ml_is_anomaly": bool(claim.ml_is_anomaly),
         "findings_count": len(findings),
         "agent_runs_count": len(runs),
         "recommended_action": rep.recommended_action if rep else "routine_review"
@@ -104,6 +107,8 @@ def get_investigation_status(
         "findings": findings,
         "risk_score": ra.risk_score if ra else None,
         "risk_category": ra.risk_category if ra else None,
+        "complexity_level": claim.complexity_level or "low",
+        "ml_is_anomaly": bool(claim.ml_is_anomaly),
         "report": rep
     }
 
@@ -115,6 +120,54 @@ def get_claim_findings(
 ):
     findings = db.query(AgentFinding).filter(AgentFinding.claim_id == claim_id).all()
     return findings
+
+@router.patch("/findings/{finding_id}", response_model=AgentFindingResponse)
+def update_finding_dispute(
+    claim_id: int,
+    finding_id: int,
+    action_in: FindingActionRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """
+    Allows authorized human investigators to accept, dispute, or resolve a specific AI finding.
+    Maintains full audit trail.
+    """
+    finding = db.query(AgentFinding).filter(
+        AgentFinding.id == finding_id,
+        AgentFinding.claim_id == claim_id
+    ).first()
+    if not finding:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Finding not found")
+
+    act = action_in.action.lower().strip()
+    if act == "dispute":
+        finding.is_disputed = True
+        finding.dispute_reason = action_in.comment or "Disputed by investigator"
+        finding.is_resolved = False
+    elif act == "resolve":
+        finding.is_resolved = True
+        finding.is_disputed = False
+        finding.resolved_by_id = current_user.id
+    elif act == "accept":
+        finding.is_disputed = False
+        finding.is_resolved = False
+
+    db.commit()
+    db.refresh(finding)
+
+    audit = AuditLog(
+        claim_id=claim_id,
+        user_id=current_user.id,
+        action=f"FINDING_{act.upper()}",
+        entity_type="AgentFinding",
+        entity_id=str(finding.id),
+        details={"field": finding.field, "finding_type": finding.finding_type, "comment": action_in.comment}
+    )
+    db.add(audit)
+    db.commit()
+
+    return finding
 
 @router.get("/risk-assessment", response_model=RiskAssessmentResponse)
 def get_risk_assessment(

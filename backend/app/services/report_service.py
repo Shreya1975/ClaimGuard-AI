@@ -1,4 +1,4 @@
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Optional
 from app.utils.logger import logger
 
 class ReportService:
@@ -13,12 +13,18 @@ class ReportService:
         risk_score: float,
         risk_category: str,
         missing_documents: List[str],
-        factor_breakdown: List[Dict[str, Any]]
+        factor_breakdown: List[Dict[str, Any]],
+        complexity_level: str = "low",
+        complexity_reasons: Optional[List[str]] = None,
+        anomaly_results: Optional[Dict[str, Any]] = None
     ) -> Dict[str, Any]:
         """
         Synthesizes all agent outputs into a structured claim investigation report.
         Strictly provides recommendations for human officers without automated rejection.
         """
+        complexity_reasons = complexity_reasons or []
+        anomaly_results = anomaly_results or {}
+
         # Determine recommended action
         if risk_category == "high":
             recommended_action = "escalate" if risk_score >= 75.0 else "manual_investigation"
@@ -33,8 +39,9 @@ class ReportService:
         exec_summary = (
             f"ClaimGuard AI completed multi-agent evidence synthesis for {category.upper()} Claim #{claim_number} "
             f"submitted by {customer_name} for the declared amount of INR {claim_amount:,.2f}. "
-            f"The computed risk score is {risk_score}/100 ({risk_category.upper()} Risk). "
-            f"Identified {len(evidence_findings)} cross-document findings and {len(missing_documents)} missing mandatory documents. "
+            f"Risk Assessment Priority: {risk_score}/100 ({risk_category.upper()} Priority). "
+            f"Claim Complexity: {complexity_level.upper()} Complexity. "
+            f"Identified {len(evidence_findings)} cross-document findings and {len(missing_documents)} missing required documents. "
             f"Recommended officer action: {recommended_action.replace('_', ' ').title()}."
         )
 
@@ -50,7 +57,7 @@ class ReportService:
         if inconsistencies:
             evidence_verdict = (
                 f"{len(inconsistencies)} documentary conflict(s) detected across uploaded records "
-                f"({', '.join([i['field'] for i in inconsistencies])}). Corroborating receipts and timestamps require manual verification."
+                f"({', '.join([i.get('field', 'item') for i in inconsistencies])}). Corroborating receipts and timestamps require manual verification."
             )
         else:
             evidence_verdict = "Cross-document reconciliation demonstrated consistency across identifiers, dates, and billed line items."
@@ -68,6 +75,9 @@ class ReportService:
             "evidence_verdict": evidence_verdict,
             "risk_verdict": risk_verdict,
             "recommended_action": recommended_action,
+            "complexity_level": complexity_level,
+            "complexity_reasons": complexity_reasons,
+            "anomaly_results": anomaly_results,
             "missing_documents": missing_documents,
             "key_findings_summary": factor_breakdown
         }

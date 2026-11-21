@@ -2,10 +2,15 @@ import axios from 'axios';
 import { 
   User, 
   Claim, 
+  FNOLData,
+  FNOLResponse,
   DocumentDetail, 
   AgentFinding, 
   RiskAssessment, 
   InvestigationReport, 
+  ClaimComplexity,
+  AnomalyAnalysis,
+  EvidenceLineageNode,
   DashboardStats, 
   AuditLogItem 
 } from '../types';
@@ -62,6 +67,10 @@ export const claimsService = {
     const res = await api.get(`/claims/${id}`);
     return res.data;
   },
+  submitFNOL: async (data: FNOLData): Promise<FNOLResponse> => {
+    const res = await api.post('/claims/fnol', data);
+    return res.data;
+  },
   create: async (data: any): Promise<Claim> => {
     const res = await api.post('/claims', data);
     return res.data;
@@ -72,6 +81,18 @@ export const claimsService = {
   },
   delete: async (id: number | string) => {
     const res = await api.delete(`/claims/${id}`);
+    return res.data;
+  },
+  getComplexity: async (id: number | string): Promise<ClaimComplexity> => {
+    const res = await api.get(`/claims/${id}/complexity`);
+    return res.data;
+  },
+  getAnomalyAnalysis: async (id: number | string): Promise<AnomalyAnalysis> => {
+    const res = await api.get(`/claims/${id}/anomaly`);
+    return res.data;
+  },
+  getEvidenceLineage: async (id: number | string): Promise<EvidenceLineageNode> => {
+    const res = await api.get(`/claims/${id}/evidence-lineage`);
     return res.data;
   }
 };
@@ -109,6 +130,10 @@ export const investigationService = {
     const res = await api.get(`/claims/${claimId}/findings`);
     return res.data;
   },
+  updateFinding: async (claimId: number | string, findingId: number, action: 'accept' | 'dispute' | 'resolve', comment?: string): Promise<AgentFinding> => {
+    const res = await api.patch(`/claims/${claimId}/findings/${findingId}`, { action, comment });
+    return res.data;
+  },
   getRiskAssessment: async (claimId: number | string): Promise<RiskAssessment> => {
     const res = await api.get(`/claims/${claimId}/risk-assessment`);
     return res.data;
@@ -133,11 +158,11 @@ export const reviewService = {
     return res.data;
   },
   resolveFinding: async (claimId: number | string, findingId: number, notes: string) => {
-    const res = await api.post(`/claims/${claimId}/findings/${findingId}/resolve`, { notes });
+    const res = await api.patch(`/claims/${claimId}/findings/${findingId}`, { action: 'resolve', comment: notes });
     return res.data;
   },
   disputeFinding: async (claimId: number | string, findingId: number, notes: string) => {
-    const res = await api.post(`/claims/${claimId}/findings/${findingId}/dispute`, { finding_id: findingId, notes });
+    const res = await api.patch(`/claims/${claimId}/findings/${findingId}`, { action: 'dispute', comment: notes });
     return res.data;
   }
 };

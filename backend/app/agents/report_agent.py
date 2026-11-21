@@ -1,5 +1,5 @@
 import time
-from typing import Dict, List, Any
+from typing import Dict, List, Any, Optional
 from sqlalchemy.orm import Session
 
 from app.models.claim import Claim
@@ -28,7 +28,10 @@ class InvestigationReportAgent:
         risk_score: float,
         risk_category: str,
         missing_documents: List[str],
-        factor_breakdown: List[Dict[str, Any]]
+        factor_breakdown: List[Dict[str, Any]],
+        complexity_level: str = "low",
+        complexity_reasons: Optional[List[str]] = None,
+        anomaly_results: Optional[Dict[str, Any]] = None
     ) -> Dict[str, Any]:
         start_time = time.time()
         logger.info(f"[{self.agent_name}] Generating investigation dossier for Claim ID: {claim_id}")
@@ -36,6 +39,9 @@ class InvestigationReportAgent:
         claim = self.db.query(Claim).filter(Claim.id == claim_id).first()
         if not claim:
             return {"status": "error", "message": "Claim not found"}
+
+        complexity_reasons = complexity_reasons or []
+        anomaly_results = anomaly_results or {}
 
         report_data = report_service.generate_investigation_report(
             claim_number=claim.claim_number,
@@ -47,7 +53,10 @@ class InvestigationReportAgent:
             risk_score=risk_score,
             risk_category=risk_category,
             missing_documents=missing_documents,
-            factor_breakdown=factor_breakdown
+            factor_breakdown=factor_breakdown,
+            complexity_level=complexity_level,
+            complexity_reasons=complexity_reasons,
+            anomaly_results=anomaly_results
         )
 
         # Update or create InvestigationReport record
@@ -58,6 +67,9 @@ class InvestigationReportAgent:
             existing_rep.evidence_verdict = report_data["evidence_verdict"]
             existing_rep.risk_verdict = report_data["risk_verdict"]
             existing_rep.recommended_action = report_data["recommended_action"]
+            existing_rep.complexity_level = complexity_level
+            existing_rep.complexity_reasons = complexity_reasons
+            existing_rep.anomaly_results = anomaly_results
             existing_rep.missing_documents = report_data["missing_documents"]
             existing_rep.key_findings_summary = report_data["key_findings_summary"]
         else:
@@ -68,6 +80,9 @@ class InvestigationReportAgent:
                 evidence_verdict=report_data["evidence_verdict"],
                 risk_verdict=report_data["risk_verdict"],
                 recommended_action=report_data["recommended_action"],
+                complexity_level=complexity_level,
+                complexity_reasons=complexity_reasons,
+                anomaly_results=anomaly_results,
                 missing_documents=report_data["missing_documents"],
                 key_findings_summary=report_data["key_findings_summary"]
             )
@@ -77,7 +92,7 @@ class InvestigationReportAgent:
         if risk_category in ["medium", "high"] or missing_documents:
             claim.status = "review_required"
         else:
-            claim.status = "investigating"
+            claim.status = "review_required" # Always route to human officer queue
 
         duration_ms = int((time.time() - start_time) * 1000)
         agent_run = AgentRun(
@@ -93,12 +108,16 @@ class InvestigationReportAgent:
             claim_id=claim_id,
             action="REPORT_GENERATED",
             entity_type="InvestigationReport",
-            details={"recommended_action": report_data["recommended_action"], "risk_category": risk_category}
+            details={
+                "recommended_action": report_data["recommended_action"],
+                "risk_category": risk_category,
+                "complexity_level": complexity_level
+            }
         )
         self.db.add(audit)
         self.db.commit()
 
-        logger.info(f"[{self.agent_name}] Report generation finished in {duration_ms}ms.")
+        logger.info(f"[{self.agent_name}] Dossier generated in {duration_ms}ms. Next Action: {report_data['recommended_action']}.")
         return {
             "status": "success",
             "report": report_data

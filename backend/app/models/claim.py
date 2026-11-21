@@ -1,5 +1,5 @@
 from datetime import datetime, timezone, date
-from sqlalchemy import Column, Integer, String, Float, Date, DateTime, Text, ForeignKey, JSON
+from sqlalchemy import Column, Integer, String, Float, Date, DateTime, Text, ForeignKey, JSON, Boolean
 from sqlalchemy.orm import relationship
 from app.database.session import Base
 
@@ -18,6 +18,24 @@ class Claim(Base):
     status = Column(String(50), default="submitted", index=True, nullable=False)
     # status: submitted, extracting, investigating, review_required, escalated, approved_routine, closed
     
+    # FNOL (First Notice of Loss) Extended Fields
+    contact_email = Column(String(255), nullable=True)
+    contact_phone = Column(String(50), nullable=True)
+    incident_time = Column(String(20), nullable=True)
+    incident_location = Column(String(255), nullable=True)
+    estimated_damage_amount = Column(Float, nullable=True)
+    third_party_involved = Column(Boolean, default=False)
+    third_party_details = Column(JSON, default=dict)
+    
+    # Claim Complexity Classification
+    complexity_level = Column(String(50), default="low") # low, medium, high
+    complexity_reasons = Column(JSON, default=list)
+
+    # ML Anomaly Detection Results
+    ml_anomaly_score = Column(Float, nullable=True)
+    ml_is_anomaly = Column(Boolean, default=False)
+    ml_anomaly_explanation = Column(JSON, default=dict)
+
     # Domain specific details (vehicle registration, make/model, or property address, property type)
     details = Column(JSON, default=dict)
     

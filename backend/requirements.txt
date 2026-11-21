@@ -17,6 +17,8 @@ langchain-community
 faiss-cpu
 sentence-transformers
 google-generativeai
+scikit-learn
+joblib
 httpx
 pytest
 pytest-asyncio

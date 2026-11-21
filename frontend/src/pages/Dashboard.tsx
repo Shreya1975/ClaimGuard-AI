@@ -62,10 +62,10 @@ export const Dashboard: React.FC = () => {
   }
 
   const riskData = stats?.risk_distribution || [];
-  const statusData = stats?.claims_by_status.map(s => ({
-    name: s.status.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase()),
+  const statusData = (stats?.claims_by_status || []).map((s: { status: string; count: number }) => ({
+    name: s.status.replace('_', ' ').replace(/\b\w/g, (l: string) => l.toUpperCase()),
     count: s.count
-  })) || [];
+  }));
 
   return (
     <div className="space-y-8">
@@ -166,7 +166,7 @@ export const Dashboard: React.FC = () => {
                   paddingAngle={5}
                   dataKey="value"
                 >
-                  {riskData.map((entry, index) => (
+                  {riskData.map((entry: { name: string; value: number; color: string }, index: number) => (
                     <Cell key={`cell-${index}`} fill={entry.color} />
                   ))}
                 </Pie>
