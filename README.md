@@ -1,4 +1,7 @@
-# ClaimGuard AI 2.0 – Evidence-Driven Multi-Agent FNOL Processing & Claims Intelligence Platform
+# ClaimGuard AI 2.0
+
+### Evidence-Driven Multi-Agent AI Platform for Insurance Claims Investigation & Fraud Risk Assessment
+
 
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688.svg?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
 [![React](https://img.shields.io/badge/React-18.3+-61DAFB.svg?logo=react&logoColor=black)](https://react.dev)
@@ -8,80 +11,235 @@
 [![Tailwind CSS](https://img.shields.io/badge/TailwindCSS-3.4+-38B2AC.svg?logo=tailwind-css&logoColor=white)](https://tailwindcss.com)
 [![Tests Passing](https://img.shields.io/badge/Tests-28%2F28%20Passing-brightgreen.svg)]()
 
-> **ClaimGuard AI 2.0** is an enterprise-grade, explainable multi-agent insurance claims investigation and risk assessment platform designed specifically for Property and Casualty (P&C) insurers. Built as an advanced software engineering demonstration and technical interview defense for **ValueMomentum**, it automates FNOL intake, document OCR extraction, cross-document verification, policy clause analysis via RAG, hybrid anomaly detection (Rule-Based + ML Isolation Forest), and claim complexity classification while strictly enforcing **Human-in-the-Loop (HITL)** decision governance.
 
----
+ClaimGuard AI 2.0 is an enterprise-oriented, explainable multi-agent
+insurance claims investigation and risk assessment platform designed for
+Property and Casualty (P&C) insurance, covering Motor and Property
+claims.
+
+Built using modern AI engineering and full-stack technologies, the
+platform automates preliminary insurance claim investigation through a
+coordinated multi-agent architecture. It integrates Large Language
+Models (LLMs), Retrieval-Augmented Generation (RAG), Optical Character
+Recognition (OCR), machine learning, and deterministic business rules to
+process First Notice of Loss (FNOL) submissions, validate policy
+coverage, verify evidence, detect anomalies, and generate explainable
+investigation reports.
+
+The platform combines **Agentic AI, Machine Learning, MLOps-related
+practices, DevOps principles, and application security controls** to
+deliver an intelligent, traceable, and human-governed claims
+investigation workflow.
+
+------------------------------------------------------------------------
 
 ## 1. Core Platform Capabilities
 
-1. **Intelligent FNOL Intake**: Rapid First Notice of Loss registration with customer contact details, incident telemetry, financial damage exposure, and multi-party liability indicators.
-2. **Multi-Document Ingestion & OCR**: Automatically extracts native digital PDFs and degraded scanned receipts using PyMuPDF and Tesseract OCR.
-3. **Page-Grounded Policy RAG**: Verifies coverage limits, deductibles, and exclusionary clauses using FAISS dense vector search and BM25 lexical ranking, citing exact page numbers.
-4. **Cross-Document Evidence Verification**: Reconciles dates, vehicle registration plates, property addresses, repair cost inflations (>20%), and historic duplicate invoices.
-5. **Hybrid Anomaly Detection**: Combines deterministic domain rules with **scikit-learn Isolation Forest** multivariate statistical outlier analysis.
-6. **Claim Complexity Classification**: Multi-factor classification categorizing claims into Low, Medium, and High complexity tiers to automate supervisory routing.
-7. **End-to-End Evidence Lineage**: Clear graph linkage from Claim ➔ Uploaded Document ➔ Page Citation ➔ Extracted Entity ➔ Agent Finding ➔ Risk/Anomaly Assessment ➔ Authorized Human Adjudication.
-8. **Human-in-the-Loop Governance**: **The AI never automatically approves or denies claims.** It synthesizes an evidence dossier with actionable recommendations for authorized human officers.
+-   **Intelligent FNOL Intake:** Registers First Notice of Loss
+    submissions with claimant details, incident information, financial
+    exposure, and supporting documents.
+-   **Multi-Document Ingestion & OCR:** Extracts information from
+    digital PDFs and scanned documents using PyMuPDF and Tesseract OCR.
+-   **RAG-Based Policy Validation:** Uses FAISS vector search, Sentence
+    Transformers, and BM25 retrieval to identify relevant policy
+    clauses, coverage limits, deductibles, and exclusions with
+    page-level references.
+-   **Cross-Document Evidence Verification:** Reconciles incident dates,
+    vehicle registration numbers, property addresses, invoice
+    references, and financial inconsistencies across claim documents.
+-   **Hybrid Anomaly Detection:** Combines deterministic business rules
+    with Scikit-learn Isolation Forest for multivariate statistical
+    outlier detection.
+-   **Explainable Risk Assessment:** Generates a transparent 0--100
+    investigation-priority score using weighted risk factors and
+    machine-learning signals.
+-   **Claim Complexity Classification:** Categorizes claims into Low,
+    Medium, and High complexity levels to support investigation
+    prioritization.
+-   **End-to-End Evidence Traceability:** Maintains relationships
+    between claims, documents, extracted entities, page references,
+    agent findings, risk assessments, and human decisions.
+-   **Human-in-the-Loop Governance:** AI generates findings and
+    recommendations, while authorized insurance professionals retain
+    control over final claim adjudication.
 
----
+------------------------------------------------------------------------
 
-## 2. Multi-Agent Architecture
+## 2. Multi-Agent AI Architecture
 
-The core of ClaimGuard AI is a stateful **LangGraph StateGraph** where specialized agents communicate via a typed state container.
+The core of ClaimGuard AI is a stateful **LangGraph StateGraph** where
+five specialized agents collaborate through a shared workflow state.
 
-```mermaid
+### Five Specialized Agents
+
+1.  **Document Extraction Agent:** Processes uploaded documents,
+    performs OCR, extracts structured information, and identifies
+    relevant claim entities.
+2.  **Policy Validation Agent:** Uses RAG to retrieve relevant insurance
+    policy clauses and validate coverage conditions.
+3.  **Cross-Document Evidence Verification Agent:** Identifies
+    inconsistencies, mismatched information, and duplicate references
+    across supporting documents.
+4.  **Risk Assessment Agent:** Calculates an explainable risk score
+    using weighted findings, business rules, and anomaly detection
+    results.
+5.  **Investigation Report Agent:** Consolidates investigation findings
+    into a structured report with recommendations for authorized
+    reviewers.
+
+### Workflow Architecture
+
+``` mermaid
 flowchart TD
-    Start([FNOL Claim Submitted]) --> A1[Agent 1: Document Extraction Agent\n(PyMuPDF + Tesseract OCR + LLM)]
-    A1 --> Fork((Parallel Fork))
-    
-    Fork --> A2[Agent 2: Policy Validation Agent\n(FAISS RAG + Page Citations)]
-    Fork --> A3[Agent 3: Evidence Verification Agent\n(Cross-Doc Check & Duplicate Detection)]
-    
-    A2 --> Join((Parallel Join))
-    A3 --> Join
-    
-    Join --> MLNode[Hybrid Anomaly & Complexity Engine\n(Isolation Forest + Complexity Rules)]
-    MLNode --> A4[Agent 4: Risk Assessment Agent\n(Deterministic 0-100 Weighted Scoring)]
-    A4 --> A5[Agent 5: Investigation Report Agent\n(Dossier Synthesis & Recommendations)]
-    A5 --> HITLPause[Human-in-the-Loop Pause\nClaim Status: review_required]
-    
-    HITLPause --> HumanAdjudication[Claims Officer Review & Adjudication]
-    HumanAdjudication --> Final([Claim Approved / Rejected / Escalated])
+    A["FNOL Claim Submission"] --> B["Agent 1: Document Extraction"]
+    B --> C{"Parallel Processing"}
+    C --> D["Agent 2: Policy Validation - RAG"]
+    C --> E["Agent 3: Evidence Verification"]
+    D --> F["Combined Investigation Findings"]
+    E --> F
+    F --> G["Hybrid Anomaly Detection"]
+    G --> H["Claim Complexity Classification"]
+    H --> I["Agent 4: Risk Assessment"]
+    I --> J["Agent 5: Investigation Report"]
+    J --> K["Human Review Required"]
+    K --> L["Authorized Claims Officer"]
+    L --> M["Final Claim Adjudication"]
 ```
 
-### The 5 Specialized Agents:
-- **Agent 1: Document Extraction Agent** (`backend/app/agents/document_agent.py`): Ingests files, runs OCR for scanned pages, extracts structured entities (dates, invoice IDs, amounts, plates), and stores them with confidence ratings.
-- **Agent 2: Policy Validation Agent (RAG)** (`backend/app/agents/policy_agent.py`): Chunks policy schedules, embeds them into FAISS vector stores, checks temporal validity against incident dates, and identifies relevant policy exclusions with exact page numbers.
-- **Agent 3: Cross-Document Evidence Verification Agent** (`backend/app/agents/evidence_agent.py`): Cross-examines data across all claim documents (e.g. comparing Claim Form accident date with Workshop Invoice date, or checking if the invoice number was submitted in another claim).
-- **Agent 4: Risk Assessment Agent** (`backend/app/agents/risk_agent.py`): Calculates a transparent 0–100 risk score based on weighted deductions (e.g., +20 for duplicate invoice, +20 for plate mismatch, +15 for cost surge >20%, +10 for ML anomaly outlier).
-- **Agent 5: Investigation Report Agent** (`backend/app/agents/report_agent.py`): Synthesizes findings into an executive dossier recommending one of four actions: `routine_review`, `request_information`, `verify_conflict`, or `escalate`.
+### Architecture Highlights
 
----
+-   Stateful multi-agent orchestration using LangGraph.
+-   Parallel execution of policy validation and evidence verification.
+-   Integration of LLM-based reasoning with deterministic Python logic.
+-   Shared state management across specialized agents.
+-   Human-in-the-Loop checkpoint before final claim adjudication.
+
+------------------------------------------------------------------------
 
 ## 3. Technology Stack
 
 ### Frontend
-- **Framework**: React 18 with Vite and TypeScript
-- **Styling**: Tailwind CSS for responsive modern UI
-- **Icons**: Lucide React
-- **Data Visualization**: Recharts (Risk gauges, category distributions, monthly volume trends)
-- **Networking**: Axios with JWT interceptor
 
-### Backend & AI
-- **API Framework**: FastAPI (Python 3.11 / 3.12)
-- **Agent Orchestration**: LangGraph StateGraph & LangChain
-- **Machine Learning**: `scikit-learn` (Isolation Forest for unsupervised outlier detection), `joblib`
-- **LLM Engine**: Google Gemini API (`gemini-1.5-flash` / `gemini-1.5-pro`) with structured JSON outputs
-- **Document Processing**: PyMuPDF (`fitz`), Tesseract OCR (`pytesseract`), Pillow (`PIL`)
-- **Vector Search & RAG**: FAISS (Facebook AI Similarity Search), Sentence Transformers (`all-MiniLM-L6-v2`), BM25
-- **ORM & Database**: SQLAlchemy 2.0 with PostgreSQL 16 (production) and SQLite (zero-config local default)
-- **Authentication**: JWT (JSON Web Tokens) with direct `bcrypt` password hashing
+  Technology     Purpose
+  -------------- ----------------------------------------
+  React 18       Component-based user interface
+  TypeScript     Type-safe frontend development
+  Vite           Frontend development and build tooling
+  Tailwind CSS   Responsive UI styling
+  Recharts       Interactive charts and analytics
+  Lucide React   Interface icons
+  Axios          REST API communication
+  React Router   Client-side navigation
 
----
+### Backend
 
-## 4. Repository Structure
+  Technology           Purpose
+  -------------------- ------------------------------------
+  Python 3.11 / 3.12   Core backend development
+  FastAPI              REST API development
+  LangGraph            Multi-agent workflow orchestration
+  LangChain            LLM application integration
+  SQLAlchemy 2.0       Database ORM
+  Pydantic             Data validation and schemas
+  PostgreSQL 16        Relational database
+  SQLite               Local development database
+  JWT                  Authentication
+  bcrypt               Password hashing
 
-```
+### Artificial Intelligence & Machine Learning
+
+  Technology              Purpose
+  ----------------------- ------------------------------------------
+  Google Gemini API       LLM integration and structured reasoning
+  Scikit-learn            Machine learning
+  Isolation Forest        Unsupervised anomaly detection
+  Sentence Transformers   Semantic text embeddings
+  FAISS                   Vector similarity search
+  BM25                    Keyword-based document retrieval
+  Joblib                  Model serialization and persistence
+
+### Document Intelligence
+
+  Technology      Purpose
+  --------------- ------------------------------
+  PyMuPDF         PDF text extraction
+  Tesseract OCR   Scanned document recognition
+  Pytesseract     Python OCR integration
+  Pillow          Image processing
+
+### DevOps, MLOps & Security Technologies
+
+  Technology / Practice              Purpose
+  ---------------------------------- -----------------------------------------------
+  Docker                             Application containerization
+  Docker Compose                     Multi-service orchestration
+  Nginx                              Frontend production serving and reverse proxy
+  Pytest                             Automated testing and workflow validation
+  Joblib                             Machine-learning model persistence
+  Git and GitHub                     Version control
+  JWT and bcrypt                     Authentication and password security
+  Role-Based Access Control (RBAC)   Access management
+  Audit Logging                      Investigation and user activity traceability
+
+------------------------------------------------------------------------
+
+## 4. Engineering Practices & Implementation Concepts
+
+### 4.1 Agentic AI Engineering
+
+-   Specialized AI agents with clearly defined responsibilities.
+-   Stateful workflow orchestration using LangGraph.
+-   Shared-state communication between agents.
+-   Parallel execution of independent investigation tasks.
+-   Combination of LLM reasoning and deterministic rule-based
+    processing.
+-   Human-in-the-Loop decision governance.
+
+### 4.2 Machine Learning & MLOps-Related Practices
+
+The platform incorporates practical MLOps-related concepts for
+integrating and managing its machine-learning anomaly detection
+component.
+
+-   Isolation Forest model training and integration.
+-   Model serialization and persistence using Joblib.
+-   Reusable model loading for backend inference.
+-   Feature-based anomaly detection.
+-   Integration of ML predictions into the investigation workflow.
+-   Automated testing of anomaly detection and related application
+    workflows.
+
+### 4.3 DevOps & Deployment Practices
+
+-   Containerization of frontend and backend applications using Docker.
+-   Multi-service application orchestration through Docker Compose.
+-   Separate Dockerfiles for frontend and backend.
+-   Nginx-based frontend production serving.
+-   Environment-based application configuration.
+-   Git-based source control and version management.
+-   Automated application testing using Pytest.
+
+### 4.4 Application Security & SecOps Principles
+
+-   JWT-based authentication.
+-   Role-Based Access Control for different user roles.
+-   bcrypt password hashing.
+-   User-specific data access restrictions.
+-   Protected API endpoints.
+-   Environment-based configuration for sensitive credentials.
+-   Audit logging for important user and system activities.
+-   Human authorization for final claim decisions.
+
+> **Scope clarification:** These are implemented application-security
+> controls and secure development practices. They should not be
+> presented as a complete automated SecOps monitoring platform or
+> security operations pipeline.
+
+------------------------------------------------------------------------
+
+## 5. Repository Structure
+
+``` text
 ClaimGuard AI/
 ├── backend/
 │   ├── app/
@@ -130,60 +288,86 @@ ClaimGuard AI/
 └── README.md                # Master Documentation
 ```
 
----
+------------------------------------------------------------------------
 
-## 5. Quick Start Installation Guide
+## 6. Quick Start Installation Guide
 
-### Option A: Local Development (Windows PowerShell)
+### Prerequisites
 
-#### Prerequisites:
-- Python 3.11 or 3.12 installed
-- Node.js 18+ and npm installed
+-   Python 3.11 or 3.12
+-   Node.js 18+
+-   npm
+-   Docker and Docker Compose (optional)
+-   Tesseract OCR
+-   Google Gemini API key
 
-#### 1. Setup Backend
-```powershell
-cd "C:\Intern\ClaimGuard AI\backend"
+### 6.1 Clone the Repository
 
-# Create and activate virtual environment
+``` bash
+git clone <YOUR_GITHUB_REPOSITORY_URL>
+cd ClaimGuard-AI
+```
+
+### 6.2 Backend Setup
+
+``` bash
+cd backend
+
 python -m venv venv
+```
+
+Activate the virtual environment on Windows:
+
+``` powershell
 .\venv\Scripts\Activate.ps1
+```
 
-# Install backend dependencies
+Install dependencies:
+
+``` bash
 pip install -r requirements.txt
+```
 
-# Seed demonstration database with sample claims, train ML model, and default accounts
+Configure the `.env` file with the required API key and database
+settings.
+
+Initialize demonstration data:
+
+``` bash
 python seed_demo_data.py
+```
 
-# Start the FastAPI server
+Start the backend:
+
+``` bash
 uvicorn app.main:app --reload --port 8000
 ```
-Backend API will be live at: **`http://localhost:8000`** (Swagger docs at `/docs`).
 
-#### 2. Setup Frontend
-```powershell
-# Open a new PowerShell terminal
-cd "C:\Intern\ClaimGuard AI\frontend"
+-   Backend API: `http://localhost:8000`
+-   Interactive API documentation: `http://localhost:8000/docs`
 
-# Install frontend packages
+### 6.3 Frontend Setup
+
+Open another terminal:
+
+``` bash
+cd frontend
+
 npm install
 
-# Start Vite development server
 npm run dev
 ```
-Frontend will be live at: **`http://localhost:3000`** (or `http://localhost:5173`).
 
----
+Frontend: `http://localhost:5173` (or the URL displayed by Vite).
 
-### Option B: Docker Compose (Full Stack with PostgreSQL)
+### 6.4 Docker Deployment
 
-```powershell
-cd "C:\Intern\ClaimGuard AI"
+From the project root:
+
+``` bash
 docker-compose up --build
 ```
-
----
-
-## 6. Pre-Configured Demonstration Accounts
+## 6.5 Pre-Configured Demonstration Accounts
 
 | Role | Email | Password | Access Level |
 | :--- | :--- | :--- | :--- |
@@ -191,47 +375,95 @@ docker-compose up --build
 | **Senior Investigator** | `investigator@claimguard.ai` | `Investigator@123` | SIU fraud alerts, duplicate invoice cross-checks, escalations |
 | **Administrator** | `admin@claimguard.ai` | `Admin@123` | System oversight, full audit ledger access, configuration |
 
----
+------------------------------------------------------------------------
 
-## 7. Running Tests & Verifying Benchmarks
+## 7. Testing & Quality Assurance
 
-To execute the complete automated test suite covering all 15 scenarios (FNOL, extraction, unreadable handling, RAG policy validation, duplicate invoices, ML Isolation Forest anomaly detection, complexity classification, human review, audit logs):
+The project includes automated Pytest suites covering major application
+workflows.
 
-```powershell
-cd "C:\Intern\ClaimGuard AI\backend"
-.\venv\Scripts\Activate.ps1
+Run tests:
+
+``` bash
+cd backend
+
 pytest tests/ -v
 ```
 
-Expected output:
-```
-======================= 28 passed, 7 warnings in 0.75s ========================
-```
+**Documented test result: 28 tests passed.**
 
----
+Test coverage includes:
 
-## 8. ValueMomentum Technical Interview Defense Guide
+-   Five-agent workflow lifecycle.
+-   API route handlers.
+-   Authentication and role-based access.
+-   Customer data isolation.
+-   PDF extraction and document classification.
+-   RAG-based policy validation.
+-   Cross-document evidence verification.
+-   Duplicate invoice detection.
+-   Isolation Forest anomaly detection.
+-   Claim complexity classification.
+-   Human review and audit workflows.
 
-When presenting ClaimGuard AI 2.0 to technical leadership at **ValueMomentum**, highlight the following architectural decisions:
+------------------------------------------------------------------------
 
-### 1. Why LangGraph Multi-Agent Orchestration Instead of a Single Large LLM Prompt?
-* **Failure Domain Isolation**: A single monolithic prompt analyzing 6 different multi-page documents simultaneously suffers from context degradation and token exhaustion. Specialized agents isolate extraction from policy RAG and cross-doc matching.
-* **Deterministic Precision**: Cross-document checks (e.g. matching registration numbers or checking if an invoice ID exists in PostgreSQL) must be **100% deterministic**. LangGraph allows Python rule nodes to run alongside generative LLM nodes.
-* **Parallel Execution**: Agents 2 (Policy RAG) and 3 (Cross-Document Verification) execute in parallel via LangGraph fork/join, cutting end-to-end processing time by ~35%.
+## 8. Security & Responsible AI
 
-### 2. How Does Hybrid Anomaly Detection Work?
-* **Rule-Based Layer**: Explicit, understandable business rules catch known fraud patterns (e.g., duplicate invoice IDs across policyholders, repair estimate vs invoice surge >20%, accident dates predating policy inception).
-* **Machine Learning Layer**: An unsupervised **Isolation Forest** detects multivariate mathematical outliers across 10 continuous and categorical dimensions (amount ratios, submission lag, missing proof density).
-* **Transparent Explainability**: The system explains exactly which features caused the anomaly flag ($z \ge 1.75\sigma$) and enforces that an anomaly flag is an investigation priority indicator, not proof of fraud.
+ClaimGuard AI follows a responsible AI approach:
 
-### 3. How Does the System Ensure Regulatory Compliance with Insurance Laws?
-* **Strict Human-in-the-Loop (HITL) Enforcement**: Automated claim denial without human review violates state and national insurance regulations. ClaimGuard AI's LangGraph StateGraph strictly pauses after Agent 5, placing claims into `review_required` for human adjudicators.
-* **Explainable Risk Deconstruction**: Rather than outputting an opaque probability score (e.g. `0.84`), ClaimGuard AI provides an exact point ledger: `+20 pts for Duplicate Invoice`, `+20 pts for Plate Mismatch`, `+15 pts for Estimate Surge >20%`. Every point is auditable in administrative appeals.
-* **Tamper-Evident Audit Ledger**: Every user and agent action is recorded in the `audit_logs` table with timestamps, IP addresses, and JSON state deltas.
+-   AI-generated findings are explainable and traceable.
+-   Risk scores support investigation prioritization rather than
+    automatic fraud determination.
+-   Anomaly detection does not establish proof of fraud.
+-   Human authorization is required for final claim adjudication.
+-   Role-based permissions restrict access to application functionality.
+-   Audit logs support accountability and investigation traceability.
 
----
+------------------------------------------------------------------------
 
-## 9. License & Author
+## 9. Future Enhancements
 
-Developed for technical demonstration and software engineering evaluation at **ValueMomentum**.
-*All simulated claim documents, policy schedules, claimant names, and vehicle registration numbers in `sample_data/` are entirely synthetic and generated for demonstration purposes.*
+-   Advanced fraud pattern detection using graph-based machine learning.
+-   Cloud-native deployment and scalable inference.
+-   Model performance monitoring and model version management.
+-   Advanced explainability dashboards.
+-   Multimodal document intelligence.
+-   Integration with external insurance data sources.
+-   Automated model retraining and evaluation pipelines.
+
+------------------------------------------------------------------------
+
+## 10. Project Information
+
+  -----------------------------------------------------------------------
+  Attribute                           Details
+  ----------------------------------- -----------------------------------
+  Project Name                        ClaimGuard AI 2.0
+
+  Domain                              InsurTech -- Motor and Property
+                                      Insurance
+
+  Category                            Agentic AI, Generative AI, Machine
+                                      Learning, Full-Stack Development
+
+  Architecture                        Multi-Agent AI with
+                                      Human-in-the-Loop Governance
+
+  Engineering Concepts                RAG, MLOps-related practices,
+                                      DevOps, Application Security, REST
+                                      APIs, Containerization, Automated
+                                      Testing
+
+  Primary Technologies                Python, React, FastAPI, LangGraph,
+                                      LangChain, Google Gemini, FAISS,
+                                      Scikit-learn, PostgreSQL, Docker
+  -----------------------------------------------------------------------
+
+**Data Disclaimer:** All demonstration claim records, policy schedules,
+claimant details, invoices, and supporting documents are synthetic and
+created for development and demonstration purposes.
+
+------------------------------------------------------------------------
+
+
