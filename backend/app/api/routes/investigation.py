@@ -1,13 +1,16 @@
 from typing import List, Dict, Any, Optional
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Response
 from sqlalchemy.orm import Session
 
 from app.database.session import get_db
 from app.models.claim import Claim
+from app.models.document import Document
+from app.models.extracted_field import ExtractedField
 from app.models.agent_finding import AgentFinding
 from app.models.agent_run import AgentRun
 from app.models.risk_assessment import RiskAssessment
 from app.models.investigation_report import InvestigationReport
+from app.models.review_decision import ReviewDecision
 from app.models.audit_log import AuditLog
 from app.schemas.investigation import (
     AgentFindingResponse,
@@ -18,6 +21,7 @@ from app.schemas.investigation import (
 )
 from app.schemas.risk import RiskAssessmentResponse
 from app.workflows.graph import execute_claim_investigation
+from app.services.pdf_report_service import PDFReportService
 from app.api.deps import get_current_user
 from app.models.user import User
 from app.utils.logger import logger
@@ -30,6 +34,12 @@ def trigger_investigation(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
+    if current_user.role == "customer":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Multi-agent AI investigation is restricted to insurance officers and investigators."
+        )
+
     claim = db.query(Claim).filter(Claim.id == claim_id).first()
     if not claim:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Claim not found")
@@ -190,3 +200,55 @@ def get_investigation_report(
     if not rep:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Investigation report not generated yet")
     return rep
+
+@router.get("/report/pdf")
+def download_investigation_report_pdf(
+    claim_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """
+    Generates and streams a professional 13-section enterprise PDF investigation report
+    for the specified claim.
+    """
+    claim = db.query(Claim).filter(Claim.id == claim_id).first()
+    if not claim:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Claim not found")
+
+    # Verify authorization: officers, investigators, admins or claimant owner
+    if current_user.role == "customer" and claim.user_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Access denied")
+
+    documents = db.query(Document).filter(Document.claim_id == claim_id).all()
+    extracted_fields = db.query(ExtractedField).filter(ExtractedField.claim_id == claim_id).all()
+    findings = db.query(AgentFinding).filter(AgentFinding.claim_id == claim_id).all()
+    agent_runs = db.query(AgentRun).filter(AgentRun.claim_id == claim_id).order_by(AgentRun.created_at.asc()).all()
+    risk_assessment = db.query(RiskAssessment).filter(RiskAssessment.claim_id == claim_id).first()
+    report = db.query(InvestigationReport).filter(InvestigationReport.claim_id == claim_id).first()
+    review_decision = db.query(ReviewDecision).filter(ReviewDecision.claim_id == claim_id).first()
+    audit_logs = db.query(AuditLog).filter(AuditLog.claim_id == claim_id).order_by(AuditLog.created_at.desc()).all()
+
+    try:
+        pdf_bytes = PDFReportService.generate_pdf(
+            claim=claim,
+            documents=documents,
+            extracted_fields=extracted_fields,
+            findings=findings,
+            agent_runs=agent_runs,
+            risk_assessment=risk_assessment,
+            report=report,
+            review_decision=review_decision,
+            audit_logs=audit_logs
+        )
+    except Exception as e:
+        logger.error(f"PDF generation error for claim #{claim_id}: {e}")
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=f"Failed to generate PDF report: {str(e)}")
+
+    filename = f"ClaimGuard_Investigation_{claim.claim_number}.pdf"
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"'
+        }
+    )

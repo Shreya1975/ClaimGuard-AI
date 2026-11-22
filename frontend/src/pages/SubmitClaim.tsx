@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { 
-  Car, 
-  Home, 
-  UploadCloud, 
-  FileText, 
-  CheckCircle2, 
-  Trash2, 
+import {
+  Car,
+  Home,
+  UploadCloud,
+  FileText,
+  CheckCircle2,
+  Trash2,
   AlertCircle,
   Sparkles,
   Phone,
@@ -128,7 +128,7 @@ const PRESET_SCENARIOS = [
 export const SubmitClaim: React.FC = () => {
   const navigate = useNavigate();
   const [category, setCategory] = useState<'motor' | 'property'>('motor');
-  
+
   // FNOL Customer & Contact
   const [customerName, setCustomerName] = useState('');
   const [contactEmail, setContactEmail] = useState('');
@@ -162,6 +162,46 @@ export const SubmitClaim: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [fnolSuccess, setFnolSuccess] = useState<FNOLResponse | null>(null);
+  const resetFNOLForm = () => {
+    // Step 1: Policy and Contact
+    setCategory('motor');
+    setCustomerName('');
+    setContactEmail('');
+    setContactPhone('');
+    setPolicyNumber('');
+
+    // Step 2: Financial Exposure
+    setEstimatedDamage('');
+    setClaimAmount('');
+
+    // Step 3: Incident Telemetry
+    setIncidentDate('');
+    setIncidentTime('');
+    setIncidentLocation('');
+    setIncidentDescription('');
+
+    // Step 4: Third Party Liability
+    setThirdPartyInvolved(false);
+    setTpDriverName('');
+    setTpVehicleOrProp('');
+    setTpPhone('');
+
+    // Step 5: Domain Specific Details
+    setVehicleReg('');
+    setVehicleModel('');
+    setPropertyAddress('');
+    setPropertyType('Residential Apartment');
+
+    // Step 6: Uploaded Documents
+    setSelectedFiles([]);
+
+    // Clear previous submission status
+    // Clear uploaded documents
+    setSelectedFiles([]);
+
+    // Clear form error
+    setError('');
+  };
 
   const loadPreset = (preset: typeof PRESET_SCENARIOS[0]) => {
     setCategory(preset.category);
@@ -226,48 +266,172 @@ export const SubmitClaim: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+
+    // Pre-flight validation checks with meaningful messages
+    const trimmedCustomer = customerName.trim();
+    const trimmedPolicy = policyNumber.trim();
+    const trimmedLocation = incidentLocation.trim();
+    const trimmedDescription = incidentDescription.trim();
+    const damageNum = Number(estimatedDamage);
+
+    console.log('[SubmitClaim.handleSubmit] Triggered FNOL form submission.');
+    console.log('[SubmitClaim.handleSubmit] Validating inputs:', {
+      customer: trimmedCustomer,
+      policy: trimmedPolicy,
+      category,
+      incidentDate,
+      estimatedDamage: damageNum,
+      location: trimmedLocation,
+      thirdPartyInvolved,
+      filesCount: selectedFiles.length
+    });
+
+    if (!trimmedCustomer) {
+      console.warn('[SubmitClaim.validation] Customer Name is missing.');
+      setError('Please provide the Customer / Policyholder Full Name.');
+      return;
+    }
+
+    if (!trimmedPolicy) {
+      console.warn('[SubmitClaim.validation] Policy Number is missing.');
+      setError('Please provide the Policy Schedule Number.');
+      return;
+    }
+
+    if (!incidentDate) {
+      console.warn('[SubmitClaim.validation] Incident Date is missing.');
+      setError('Please select a valid Incident Date.');
+      return;
+    }
+
+    if (!damageNum || damageNum <= 0) {
+      console.warn('[SubmitClaim.validation] Invalid Estimated Damage Amount:', estimatedDamage);
+      setError('Please enter a valid Estimated Damage Amount greater than 0 INR.');
+      return;
+    }
+
+    if (!trimmedLocation) {
+      console.warn('[SubmitClaim.validation] Incident Location is missing.');
+      setError('Please provide the Incident Location (Street / Landmark / City).');
+      return;
+    }
+
+    if (!trimmedDescription) {
+      console.warn('[SubmitClaim.validation] Incident Description is missing.');
+      setError('Please provide a detailed description of the incident / peril.');
+      return;
+    }
+
+    if (category === 'motor' && !vehicleReg.trim()) {
+      console.warn('[SubmitClaim.validation] Vehicle Registration Plate missing for motor claim.');
+      setError('Vehicle Registration Number (RC Plate) is mandatory for Motor Insurance claims.');
+      return;
+    }
+
+    if (category === 'property' && !propertyAddress.trim()) {
+      console.warn('[SubmitClaim.validation] Property Address missing for property claim.');
+      setError('Property Full Physical Address is mandatory for Property Insurance claims.');
+      return;
+    }
+
     setSubmitting(true);
 
     try {
-      const details = category === 'motor' 
-        ? { vehicle_registration: vehicleReg, vehicle_model: vehicleModel }
-        : { property_address: propertyAddress, property_type: propertyType };
+      const details = category === 'motor'
+        ? { vehicle_registration: vehicleReg.trim().toUpperCase(), vehicle_model: vehicleModel.trim() }
+        : { property_address: propertyAddress.trim(), property_type: propertyType };
 
       const thirdPartyDetails = thirdPartyInvolved ? {
-        driver_name: tpDriverName,
-        vehicle_or_property: tpVehicleOrProp,
-        phone: tpPhone
+        driver_name: tpDriverName.trim(),
+        vehicle_or_property: tpVehicleOrProp.trim(),
+        phone: tpPhone.trim()
       } : {};
 
-      // 1. Submit First Notice of Loss (FNOL)
-      const res = await claimsService.submitFNOL({
-        customer_name: customerName,
-        contact_email: contactEmail,
-        contact_phone: contactPhone,
-        policy_number: policyNumber,
+      const fnolPayload = {
+        customer_name: trimmedCustomer,
+        contact_email: contactEmail.trim() || undefined,
+        contact_phone: contactPhone.trim() || undefined,
+        policy_number: trimmedPolicy,
         category,
         incident_date: incidentDate,
-        incident_time: incidentTime,
-        incident_location: incidentLocation,
-        incident_description: incidentDescription,
-        estimated_damage_amount: Number(estimatedDamage) || Number(claimAmount) || 0,
-        claim_amount: Number(claimAmount) || Number(estimatedDamage) || 0,
+        incident_time: incidentTime.trim() || undefined,
+        incident_location: trimmedLocation,
+        incident_description: trimmedDescription,
+        estimated_damage_amount: damageNum,
+        claim_amount: Number(claimAmount) > 0 ? Number(claimAmount) : damageNum,
         third_party_involved: thirdPartyInvolved,
         third_party_details: thirdPartyDetails,
         details
-      });
+      };
+
+      console.log('[SubmitClaim.handleSubmit] Dispatching FNOL to API:', fnolPayload);
+
+      // 1. Submit First Notice of Loss (FNOL)
+      const res = await claimsService.submitFNOL(fnolPayload);
+      console.log('[SubmitClaim.handleSubmit] FNOL successfully registered:', res);
+
+      // 2. Upload documents if selected
 
       // 2. Upload documents if selected
       if (selectedFiles.length > 0) {
+        console.log(
+          `[SubmitClaim.handleSubmit] Ingesting ${selectedFiles.length} supporting document(s)...`
+        );
+
         for (const item of selectedFiles) {
-          await documentsService.upload(res.claim_id, [item.file], item.type);
+          await documentsService.upload(
+            res.claim_id,
+            [item.file],
+            item.type
+          );
         }
+
+        console.log(
+          '[SubmitClaim.handleSubmit] Document ingestion complete.'
+        );
+
+        // Reset all five FNOL sections after successful upload
+        resetFNOLForm();
+
+        // Navigate to investigation
         navigate(`/claims/${res.claim_id}/investigation`);
+
       } else {
+        // Preserve success response
         setFnolSuccess(res);
+
+        // Reset all five FNOL sections
+        resetFNOLForm();
       }
+
     } catch (err: any) {
-      setError(err.response?.data?.detail || 'Failed to submit FNOL. Please verify required fields.');
+      console.error('[SubmitClaim.handleSubmit] Error during FNOL submission:', err);
+      console.error('[SubmitClaim.handleSubmit] Error response:', err.response);
+
+      let errorMsg = 'Failed to submit FNOL. Please verify required fields.';
+      const detail = err.response?.data?.detail;
+
+      if (Array.isArray(detail)) {
+        // Parse and format FastAPI 422 validation error objects
+        errorMsg = detail
+          .map((d: any) => {
+            const loc = Array.isArray(d.loc) ? d.loc.filter((l: any) => l !== 'body').join('.') : 'Field';
+            return `${loc}: ${d.msg}`;
+          })
+          .join('; ');
+      } else if (typeof detail === 'string') {
+        errorMsg = detail;
+      } else if (err.response?.data?.message) {
+        errorMsg = err.response.data.message;
+      } else if (err.message) {
+        if (err.message.includes('Network Error')) {
+          errorMsg = 'Network Error: Unable to communicate with ClaimGuard API server on port 8000. Please verify the backend is running.';
+        } else {
+          errorMsg = err.message;
+        }
+      }
+
+      setError(errorMsg);
     } finally {
       setSubmitting(false);
     }
@@ -284,7 +448,7 @@ export const SubmitClaim: React.FC = () => {
 
         {/* Quick Demo Pre-fill Menu */}
         <div className="relative">
-          <select 
+          <select
             onChange={(e) => {
               const selected = PRESET_SCENARIOS.find(p => p.label === e.target.value);
               if (selected) loadPreset(selected);
@@ -367,11 +531,10 @@ export const SubmitClaim: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setCategory('motor')}
-                className={`flex items-center gap-3 p-3.5 rounded-lg border text-left transition-all ${
-                  category === 'motor'
-                    ? 'border-brand-600 bg-brand-50/60 ring-2 ring-brand-500/20'
-                    : 'border-slate-200 hover:border-slate-300'
-                }`}
+                className={`flex items-center gap-3 p-3.5 rounded-lg border text-left transition-all ${category === 'motor'
+                  ? 'border-brand-600 bg-brand-50/60 ring-2 ring-brand-500/20'
+                  : 'border-slate-200 hover:border-slate-300'
+                  }`}
               >
                 <div className={`p-2 rounded-lg ${category === 'motor' ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-600'}`}>
                   <Car className="w-5 h-5" />
@@ -385,11 +548,10 @@ export const SubmitClaim: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setCategory('property')}
-                className={`flex items-center gap-3 p-3.5 rounded-lg border text-left transition-all ${
-                  category === 'property'
-                    ? 'border-brand-600 bg-brand-50/60 ring-2 ring-brand-500/20'
-                    : 'border-slate-200 hover:border-slate-300'
-                }`}
+                className={`flex items-center gap-3 p-3.5 rounded-lg border text-left transition-all ${category === 'property'
+                  ? 'border-brand-600 bg-brand-50/60 ring-2 ring-brand-500/20'
+                  : 'border-slate-200 hover:border-slate-300'
+                  }`}
               >
                 <div className={`p-2 rounded-lg ${category === 'property' ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-600'}`}>
                   <Home className="w-5 h-5" />

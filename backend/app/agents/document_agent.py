@@ -48,9 +48,13 @@ class DocumentExtractionAgent:
             if has_ocr:
                 doc.is_ocr_applied = True
 
-            # 2. Classify document type if still 'other'
-            if doc.document_type == "other" or not doc.document_type:
-                doc.document_type = DocumentService.classify_document(doc.original_filename, pages, category)
+            # 2. Classify document type using deterministic classifier
+            classified_type = DocumentService.classify_document(doc.original_filename, pages, category)
+            if classified_type and classified_type != "other":
+                doc.document_type = classified_type
+                logs.append({"step": "classified", "doc": doc.original_filename, "type": doc.document_type})
+            elif not doc.document_type or doc.document_type == "other":
+                doc.document_type = classified_type or "other"
                 logs.append({"step": "classified", "doc": doc.original_filename, "type": doc.document_type})
 
             # 3. Extract structured entities

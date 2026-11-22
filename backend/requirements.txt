@@ -24,3 +24,5 @@ pytest
 pytest-asyncio
 reportlab
 python-dotenv
+prometheus-client>=0.20.0
+pip-audit>=2.7.0

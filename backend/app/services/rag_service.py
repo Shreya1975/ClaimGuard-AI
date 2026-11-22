@@ -20,9 +20,11 @@ class RAGService:
 
     def _init_models(self):
         try:
+            os.environ.setdefault("HF_HUB_OFFLINE", "1")
+            os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
             from sentence_transformers import SentenceTransformer
             import faiss
-            self._embedder = SentenceTransformer(settings.EMBEDDING_MODEL)
+            self._embedder = SentenceTransformer(settings.EMBEDDING_MODEL, local_files_only=True)
             self._faiss_available = True
             logger.info("SentenceTransformer and FAISS successfully loaded for RAG.")
         except Exception as e:

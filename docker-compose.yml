@@ -1,24 +1,26 @@
 version: '3.8'
 
 services:
+  # 1. PostgreSQL Database Service
   db:
     image: postgres:16-alpine
     container_name: claimguard-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_DB: claimguard
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgrespassword
+      POSTGRES_DB: ${POSTGRES_DB:-claimguard}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgrespassword}
     ports:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d claimguard"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-claimguard}"]
       interval: 5s
       timeout: 5s
       retries: 5
 
+  # 2. FastAPI Multi-Agent Backend Service
   backend:
     build:
       context: ./backend
@@ -29,8 +31,8 @@ services:
       db:
         condition: service_healthy
     environment:
-      - DATABASE_URL=postgresql://postgres:postgrespassword@db:5432/claimguard
-      - SECRET_KEY=claimguard-super-secret-production-jwt-key-32bytes
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgrespassword}@db:5432/${POSTGRES_DB:-claimguard}
+      - SECRET_KEY=${SECRET_KEY:-claimguard-super-secret-production-jwt-key-32bytes}
       - ENVIRONMENT=production
       - DEBUG=False
       - GEMINI_API_KEY=${GEMINI_API_KEY:-}
@@ -42,6 +44,7 @@ services:
     ports:
       - "8000:8000"
 
+  # 3. React Frontend Service (Served via Nginx)
   frontend:
     build:
       context: ./frontend
@@ -53,7 +56,44 @@ services:
     ports:
       - "3000:80"
 
+  # 4. Prometheus Metrics Collection (AIOps Monitoring)
+  prometheus:
+    image: prom/prometheus:v2.50.1
+    container_name: claimguard-prometheus
+    restart: unless-stopped
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/usr/share/prometheus/console_libraries'
+      - '--web.console.templates=/usr/share/prometheus/consoles'
+    ports:
+      - "9090:9090"
+    depends_on:
+      - backend
+
+  # 5. Grafana Observability Dashboard
+  grafana:
+    image: grafana/grafana:10.3.3
+    container_name: claimguard-grafana
+    restart: unless-stopped
+    environment:
+      - GF_SECURITY_ADMIN_USER=${GRAFANA_ADMIN_USER:-admin}
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-admin}
+      - GF_USERS_ALLOW_SIGN_UP=false
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - grafana_data:/var/lib/grafana
+    ports:
+      - "3001:3000"
+    depends_on:
+      - prometheus
+
 volumes:
   pgdata:
   backend_uploads:
   backend_faiss:
+  prometheus_data:
+  grafana_data:

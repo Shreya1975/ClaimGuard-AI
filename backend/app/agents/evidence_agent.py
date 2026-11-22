@@ -40,12 +40,45 @@ class EvidenceVerificationAgent:
         if not claim:
             return {"status": "error", "message": "Claim not found"}
 
+        # Ensure extracted_by_doc is deep-copied or populated from DB if missing documents
+        extracted_by_doc = dict(extracted_by_doc)
+        docs = self.db.query(Document).filter(Document.claim_id == claim_id).all()
+        for d in docs:
+            if d.document_type and d.document_type not in extracted_by_doc:
+                db_fields = self.db.query(ExtractedField).filter(ExtractedField.document_id == d.id).all()
+                if db_fields:
+                    field_dict = {f.field_name: f.field_value for f in db_fields}
+                    extracted_by_doc[d.document_type] = {
+                        "document_name": d.original_filename,
+                        "document_type": d.document_type,
+                        "page": 1,
+                        **field_dict
+                    }
+
+        # Fallback for repair estimate from claim.estimated_damage_amount if estimate doc has no amount
+        if "repair_estimate" in extracted_by_doc and claim.estimated_damage_amount:
+            est_doc = extracted_by_doc["repair_estimate"]
+            if not est_doc.get("repair_estimate") and not est_doc.get("estimate_amount"):
+                est_doc["estimate_amount"] = claim.estimated_damage_amount
+                est_doc["repair_estimate"] = claim.estimated_damage_amount
+
+        # Fallback for claim_form incident_date from claim.incident_date if missing
+        if "claim_form" in extracted_by_doc and claim.incident_date:
+            if not extracted_by_doc["claim_form"].get("incident_date") and not extracted_by_doc["claim_form"].get("accident_date"):
+                extracted_by_doc["claim_form"]["incident_date"] = str(claim.incident_date)
+        elif "claim_form" not in extracted_by_doc and claim.incident_date:
+            extracted_by_doc["claim_form"] = {
+                "document_name": "Claim Application",
+                "document_type": "claim_form",
+                "incident_date": str(claim.incident_date),
+                "page": 1
+            }
+
         findings: List[Dict[str, Any]] = []
         logs = []
 
         # 1. Check Missing Required Documents
         uploaded_doc_types = set()
-        docs = self.db.query(Document).filter(Document.claim_id == claim_id).all()
         for d in docs:
             uploaded_doc_types.add(d.document_type)
 
@@ -55,33 +88,76 @@ class EvidenceVerificationAgent:
         if missing_docs:
             logs.append({"step": "missing_docs_check", "missing": missing_docs})
 
-        # 2. Check for Duplicate Invoices across historical claims
+        # 2. Check for Duplicate Invoices (both intra-claim duplicates and cross-claim duplicates)
         is_duplicate_invoice = False
-        current_inv_num = None
-        inv_data = extracted_by_doc.get("repair_invoice", {})
-        if inv_data and inv_data.get("invoice_number"):
-            current_inv_num = str(inv_data.get("invoice_number")).strip()
-            # Query historical extracted fields for matching invoice numbers in different claims
-            hist_match = self.db.query(ExtractedField).filter(
-                ExtractedField.field_name == "invoice_number",
-                ExtractedField.field_value == current_inv_num,
-                ExtractedField.claim_id != claim_id
-            ).first()
 
-            if hist_match:
+        # Query all invoice_number extracted fields for this claim
+        claim_invoice_fields = self.db.query(ExtractedField).filter(
+            ExtractedField.claim_id == claim_id,
+            ExtractedField.field_name == "invoice_number"
+        ).all()
+
+        inv_data = extracted_by_doc.get("repair_invoice", {})
+        candidate_inv_nums = set()
+        if inv_data and inv_data.get("invoice_number"):
+            candidate_inv_nums.add(str(inv_data.get("invoice_number")).strip())
+        for f in claim_invoice_fields:
+            if f.field_value:
+                candidate_inv_nums.add(f.field_value.strip())
+
+        # Check 2a: Intra-claim duplicate invoice (multiple documents with the same invoice number)
+        inv_doc_map = {}
+        for f in claim_invoice_fields:
+            if f.field_value:
+                val = f.field_value.strip()
+                if val not in inv_doc_map:
+                    inv_doc_map[val] = []
+                inv_doc_map[val].append(f.document_id)
+
+        for inv_num, doc_ids in inv_doc_map.items():
+            unique_doc_ids = set(doc_ids)
+            if len(unique_doc_ids) > 1:
                 is_duplicate_invoice = True
+                doc_records = self.db.query(Document).filter(Document.id.in_(list(unique_doc_ids))).all()
+                doc_names = [d.original_filename for d in doc_records]
                 findings.append({
                     "finding_type": "duplicate_invoice",
                     "field": "invoice_number",
                     "expected_value": "Unique Invoice Identifier",
-                    "found_value": f"Duplicate Invoice #{current_inv_num}",
+                    "found_value": f"Duplicate Invoice #{inv_num}",
                     "status": "flagged",
                     "severity": "high",
-                    "explanation": f"Invoice number '{current_inv_num}' was previously submitted in Claim #{hist_match.claim_id}. Potential recycled billing.",
+                    "explanation": f"Duplicate invoice #{inv_num} uploaded across multiple documents ({', '.join(doc_names)}). Potential duplicate billing.",
                     "evidence_docs": [
-                        {"document": inv_data.get("document_name", "repair_invoice.pdf"), "page": 1, "excerpt": f"Invoice No: {current_inv_num}"}
+                        {"document": d.original_filename, "page": 1, "excerpt": f"Invoice No: {inv_num}"} for d in doc_records
                     ]
                 })
+                break
+
+        # Check 2b: Cross-claim duplicate invoice across historical claims
+        if not is_duplicate_invoice:
+            for inv_num in candidate_inv_nums:
+                hist_match = self.db.query(ExtractedField).filter(
+                    ExtractedField.field_name == "invoice_number",
+                    ExtractedField.field_value == inv_num,
+                    ExtractedField.claim_id != claim_id
+                ).first()
+
+                if hist_match:
+                    is_duplicate_invoice = True
+                    findings.append({
+                        "finding_type": "duplicate_invoice",
+                        "field": "invoice_number",
+                        "expected_value": "Unique Invoice Identifier",
+                        "found_value": f"Duplicate Invoice #{inv_num}",
+                        "status": "flagged",
+                        "severity": "high",
+                        "explanation": f"Invoice number '{inv_num}' was previously submitted in Claim #{hist_match.claim_id}. Potential recycled billing.",
+                        "evidence_docs": [
+                            {"document": inv_data.get("document_name", "repair_invoice.pdf"), "page": 1, "excerpt": f"Invoice No: {inv_num}"}
+                        ]
+                    })
+                    break
 
         # 3. Domain Specific Checks
         if claim.category == "motor":
@@ -115,6 +191,7 @@ class EvidenceVerificationAgent:
             af = AgentFinding(
                 claim_id=claim_id,
                 agent_name=self.agent_name,
+                title=f.get("title") or f.get("finding_type", "").replace("_", " ").title(),
                 finding_type=f["finding_type"],
                 field=f["field"],
                 expected_value=f.get("expected_value"),

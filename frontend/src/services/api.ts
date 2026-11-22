@@ -12,6 +12,7 @@ import {
   AnomalyAnalysis,
   EvidenceLineageNode,
   DashboardStats, 
+  CustomerDashboardStats,
   AuditLogItem 
 } from '../types';
 
@@ -55,6 +56,10 @@ export const authService = {
   getCurrentUser: async (): Promise<User> => {
     const res = await api.get('/auth/me');
     return res.data;
+  },
+  updateProfile: async (data: { full_name?: string; email?: string; phone?: string; address?: string }): Promise<User> => {
+    const res = await api.put('/auth/profile', data);
+    return res.data;
   }
 };
 
@@ -68,8 +73,15 @@ export const claimsService = {
     return res.data;
   },
   submitFNOL: async (data: FNOLData): Promise<FNOLResponse> => {
-    const res = await api.post('/claims/fnol', data);
-    return res.data;
+    console.log('[claimsService.submitFNOL] Submitting FNOL to /api/claims/fnol with payload:', data);
+    try {
+      const res = await api.post('/claims/fnol', data);
+      console.log('[claimsService.submitFNOL] Success response received:', res.data);
+      return res.data;
+    } catch (err: any) {
+      console.error('[claimsService.submitFNOL] Request failed:', err);
+      throw err;
+    }
   },
   create: async (data: any): Promise<Claim> => {
     const res = await api.post('/claims', data);
@@ -99,12 +111,14 @@ export const claimsService = {
 
 export const documentsService = {
   upload: async (claimId: number | string, files: File[], documentType: string = 'other'): Promise<DocumentDetail[]> => {
+    console.log(`[documentsService.upload] Uploading ${files.length} document(s) for claim ID ${claimId} (type: ${documentType})`);
     const formData = new FormData();
     files.forEach(f => formData.append('files', f));
     formData.append('document_type', documentType);
-    const res = await api.post(`/claims/${claimId}/documents`, formData, {
-      headers: { 'Content-Type': 'multipart/form-data' }
-    });
+    // Note: Do not set Content-Type header manually for FormData in Axios/Browser;
+    // Axios automatically computes multipart/form-data with the correct boundary parameter.
+    const res = await api.post(`/claims/${claimId}/documents`, formData);
+    console.log(`[documentsService.upload] Document upload succeeded:`, res.data);
     return res.data;
   },
   list: async (claimId: number | string): Promise<DocumentDetail[]> => {
@@ -141,6 +155,20 @@ export const investigationService = {
   getReport: async (claimId: number | string): Promise<InvestigationReport> => {
     const res = await api.get(`/claims/${claimId}/report`);
     return res.data;
+  },
+  downloadPdf: async (claimId: number | string, claimNumber: string = 'claim') => {
+    const res = await api.get(`/claims/${claimId}/report/pdf`, {
+      responseType: 'blob'
+    });
+    const blob = new Blob([res.data], { type: 'application/pdf' });
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `ClaimGuard_Investigation_${claimNumber}.pdf`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.URL.revokeObjectURL(url);
   }
 };
 
@@ -170,6 +198,10 @@ export const reviewService = {
 export const dashboardService = {
   getStatistics: async (): Promise<DashboardStats> => {
     const res = await api.get('/dashboard/statistics');
+    return res.data;
+  },
+  getCustomerStatistics: async (): Promise<CustomerDashboardStats> => {
+    const res = await api.get('/dashboard/customer-stats');
     return res.data;
   },
   getRecentClaims: async (): Promise<Claim[]> => {

@@ -51,45 +51,74 @@ class PolicyValidationAgent:
         start_date_str = pol_data.get("policy_start_date")
         end_date_str = pol_data.get("policy_expiry_date")
 
+        # Fallback to ExtractedField or linked Policy model
+        if policy_doc and (not start_date_str or not end_date_str):
+            db_fields = self.db.query(ExtractedField).filter(ExtractedField.document_id == policy_doc.id).all()
+            for f in db_fields:
+                if f.field_name == "policy_start_date" and not start_date_str:
+                    start_date_str = f.field_value
+                elif f.field_name == "policy_expiry_date" and not end_date_str:
+                    end_date_str = f.field_value
+
+        if not start_date_str and claim.policy and getattr(claim.policy, "start_date", None):
+            start_date_str = str(claim.policy.start_date)
+        if not end_date_str and claim.policy and getattr(claim.policy, "end_date", None):
+            end_date_str = str(claim.policy.end_date)
+
         incident_d = claim.incident_date
 
-        if start_date_str and end_date_str:
-            p_start = parse_date_safely(start_date_str)
+        if end_date_str:
             p_end = parse_date_safely(end_date_str)
+            p_start = parse_date_safely(start_date_str) if start_date_str else None
 
-            if p_start and p_end:
-                if incident_d < p_start or incident_d > p_end:
-                    finding = {
-                        "finding_type": "expired_policy",
-                        "field": "policy_period",
-                        "expected_value": f"Active: {p_start} to {p_end}",
-                        "found_value": f"Incident date: {incident_d}",
-                        "status": "inconsistent",
-                        "severity": "high",
-                        "explanation": f"Incident occurred on {incident_d}, which is outside the active policy period ({p_start} to {p_end}).",
-                        "evidence_docs": [{
-                            "document": policy_doc.original_filename if policy_doc else "policy.pdf",
-                            "page": 1,
-                            "excerpt": f"Policy Period: {start_date_str} to {end_date_str}"
-                        }]
-                    }
-                    findings.append(finding)
-                else:
-                    finding = {
-                        "finding_type": "policy_validity",
-                        "field": "policy_period",
-                        "expected_value": f"Active: {p_start} to {p_end}",
-                        "found_value": f"Incident date: {incident_d}",
-                        "status": "verified",
-                        "severity": "low",
-                        "explanation": f"Incident date {incident_d} falls squarely within active policy coverage period ({p_start} to {p_end}).",
-                        "evidence_docs": [{
-                            "document": policy_doc.original_filename if policy_doc else "policy.pdf",
-                            "page": 1,
-                            "excerpt": f"Coverage Active: {p_start} to {p_end}"
-                        }]
-                    }
-                    findings.append(finding)
+            if p_end and incident_d > p_end:
+                finding = {
+                    "finding_type": "expired_policy",
+                    "field": "policy_period",
+                    "expected_value": f"Active through: {p_end}",
+                    "found_value": f"Incident date: {incident_d}",
+                    "status": "inconsistent",
+                    "severity": "high",
+                    "explanation": f"Incident occurred on {incident_d}, which is outside the active policy period (expired {p_end}).",
+                    "evidence_docs": [{
+                        "document": policy_doc.original_filename if policy_doc else "policy.pdf",
+                        "page": 1,
+                        "excerpt": f"Policy Expiry: {end_date_str}"
+                    }]
+                }
+                findings.append(finding)
+            elif p_start and incident_d < p_start:
+                finding = {
+                    "finding_type": "expired_policy",
+                    "field": "policy_period",
+                    "expected_value": f"Active from: {p_start}",
+                    "found_value": f"Incident date: {incident_d}",
+                    "status": "inconsistent",
+                    "severity": "high",
+                    "explanation": f"Incident occurred on {incident_d}, which is prior to active policy inception date ({p_start}).",
+                    "evidence_docs": [{
+                        "document": policy_doc.original_filename if policy_doc else "policy.pdf",
+                        "page": 1,
+                        "excerpt": f"Policy Inception: {start_date_str}"
+                    }]
+                }
+                findings.append(finding)
+            elif p_start and p_end:
+                finding = {
+                    "finding_type": "policy_validity",
+                    "field": "policy_period",
+                    "expected_value": f"Active: {p_start} to {p_end}",
+                    "found_value": f"Incident date: {incident_d}",
+                    "status": "verified",
+                    "severity": "low",
+                    "explanation": f"Incident date {incident_d} falls squarely within active policy coverage period ({p_start} to {p_end}).",
+                    "evidence_docs": [{
+                        "document": policy_doc.original_filename if policy_doc else "policy.pdf",
+                        "page": 1,
+                        "excerpt": f"Coverage Active: {p_start} to {p_end}"
+                    }]
+                }
+                findings.append(finding)
 
         # 3. RAG Retrieval for Exclusions & Coverage Limits
         retrieved_clauses = []

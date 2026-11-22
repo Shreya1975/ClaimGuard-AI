@@ -2,9 +2,29 @@ export interface User {
   id: number;
   email: string;
   full_name: string;
-  role: 'officer' | 'investigator' | 'admin';
+  role: 'customer' | 'officer' | 'investigator' | 'admin';
   is_active: boolean;
   created_at: string;
+  phone?: string;
+  address?: string;
+}
+
+export interface CustomerDashboardStats {
+  customer_name: string;
+  customer_email: string;
+  total_claims: number;
+  in_progress: number;
+  approved: number;
+  action_required: number;
+  recent_claims: Array<{
+    id: number;
+    claim_number: string;
+    category: string;
+    claim_amount: number;
+    status: string;
+    incident_date: string;
+    created_at: string;
+  }>;
 }
 
 export interface DocumentBrief {
@@ -27,7 +47,7 @@ export interface Claim {
   incident_date: string;
   incident_description: string;
   status: 'submitted' | 'extracting' | 'investigating' | 'review_required' | 'escalated' | 'approved_routine' | 'closed';
-  
+
   // FNOL fields
   contact_email?: string;
   contact_phone?: string;
@@ -36,7 +56,7 @@ export interface Claim {
   estimated_damage_amount?: number;
   third_party_involved?: boolean;
   third_party_details?: Record<string, any>;
-  
+
   // Complexity & Anomaly
   complexity_level?: 'low' | 'medium' | 'high';
   complexity_reasons?: string[];
@@ -166,6 +186,7 @@ export interface InvestigationReport {
   id: number;
   claim_id: number;
   executive_summary: string;
+  summary?: string;
   policy_verdict: string;
   evidence_verdict: string;
   risk_verdict: string;
@@ -175,6 +196,8 @@ export interface InvestigationReport {
   anomaly_results?: Record<string, any>;
   missing_documents: string[];
   key_findings_summary: RiskFactor[];
+  findings?: any[];
+  policy_clauses_applied?: any[];
   generated_at: string;
 }
 
@@ -207,6 +230,8 @@ export interface AnomalyAnalysis {
     algorithm: string;
     contributing_features: ContributingFeature[];
     limitations_disclaimer: string;
+    risk_percentile?: number;
+    reasons?: string[];
   };
   combined_assessment: string;
   limitations_disclaimer: string;

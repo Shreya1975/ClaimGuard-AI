@@ -33,7 +33,7 @@ class Settings(BaseSettings):
     TESSERACT_CMD: str = ""
 
     class Config:
-        env_file = ".env"
+        env_file = ".env" if os.getenv("ENVIRONMENT") != "test" else None
         extra = "ignore"
 
 settings = Settings()

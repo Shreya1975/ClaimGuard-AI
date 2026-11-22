@@ -28,6 +28,16 @@ async def upload_claim_documents(
     if not claim:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Claim not found")
 
+    if current_user.role == "customer":
+        is_owner = (claim.created_by_id == current_user.id) or (
+            claim.contact_email and claim.contact_email.lower() == current_user.email.lower()
+        )
+        if not is_owner:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You do not have permission to upload documents to this claim."
+            )
+
     uploaded_docs = []
     for file in files:
         if not validate_file_extension(file.filename):
@@ -92,6 +102,20 @@ def list_claim_documents(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
+    claim = db.query(Claim).filter(Claim.id == claim_id).first()
+    if not claim:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Claim not found")
+
+    if current_user.role == "customer":
+        is_owner = (claim.created_by_id == current_user.id) or (
+            claim.contact_email and claim.contact_email.lower() == current_user.email.lower()
+        )
+        if not is_owner:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You do not have permission to view documents for this claim."
+            )
+
     docs = db.query(Document).filter(Document.claim_id == claim_id).all()
     return docs
 
@@ -104,6 +128,20 @@ def get_document(
     doc = db.query(Document).filter(Document.id == document_id).first()
     if not doc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found")
+
+    # Customer RBAC: customers may only view documents belonging to their own claims
+    if current_user.role == "customer":
+        claim = db.query(Claim).filter(Claim.id == doc.claim_id).first()
+        is_owner = claim and (
+            (claim.created_by_id == current_user.id) or
+            (claim.contact_email and claim.contact_email.lower() == current_user.email.lower())
+        )
+        if not is_owner:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Access denied: You do not have permission to view documents for this claim."
+            )
+
     return doc
 
 @router.delete("/documents/{document_id}", status_code=status.HTTP_200_OK)
@@ -115,6 +153,26 @@ def delete_document(
     doc = db.query(Document).filter(Document.id == document_id).first()
     if not doc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Document not found")
+
+    claim = db.query(Claim).filter(Claim.id == doc.claim_id).first()
+    if not claim:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Associated claim not found")
+
+    # Customer RBAC: customers can only delete documents from their own draft/submitted claims
+    if current_user.role == "customer":
+        is_owner = (claim.created_by_id == current_user.id) or (
+            claim.contact_email and claim.contact_email.lower() == current_user.email.lower()
+        )
+        if not is_owner:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Access denied: You do not have permission to delete documents from this claim."
+            )
+        if claim.status in ["investigating", "review_required", "approved", "rejected", "settled"]:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Cannot delete documents while a claim is actively being investigated or finalized."
+            )
 
     if os.path.exists(doc.file_path):
         try:

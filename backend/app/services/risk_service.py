@@ -101,18 +101,32 @@ class RiskService:
 
         # 4. Machine Learning Anomaly Outlier Factor (Isolation Forest)
         if ml_anomaly_result and ml_anomaly_result.get("is_anomaly"):
-            ml_pts = RISK_RULE_WEIGHTS["ml_anomaly_outlier"]
-            raw_score += ml_pts
             top_feats = ml_anomaly_result.get("contributing_features", [])
-            feat_desc = "; ".join([tf.get("interpretation", "") for tf in top_feats[:2]]) if top_feats else "Multivariate statistical deviation"
-            factors.append({
-                "rule": "Machine Learning Anomaly (Isolation Forest Outlier)",
-                "points": ml_pts,
-                "max_points": ml_pts,
-                "reason": f"Statistical outlier detected by Isolation Forest. Contributing deviations: {feat_desc}.",
-                "severity": "medium",
-                "evidence": []
-            })
+            has_amount_anomaly = any("amount" in str(tf.get("feature", "")).lower() or "ratio" in str(tf.get("feature", "")).lower() for tf in top_feats)
+            has_amount_discrepancy_rule = any("amount_discrepancy" in p for p in penalized_issues)
+
+            if has_amount_anomaly and has_amount_discrepancy_rule and len(top_feats) <= 1:
+                # Corroborating evidence without duplicate penalty
+                factors.append({
+                    "rule": "Machine Learning Anomaly (Corroborating Isolation Forest Outlier)",
+                    "points": 0.0,
+                    "max_points": RISK_RULE_WEIGHTS["ml_anomaly_outlier"],
+                    "reason": "Isolation Forest confirms statistical amount outlier corroborating rule-based discrepancy (deduplicated to prevent double counting).",
+                    "severity": "low",
+                    "evidence": []
+                })
+            else:
+                ml_pts = RISK_RULE_WEIGHTS["ml_anomaly_outlier"]
+                raw_score += ml_pts
+                feat_desc = "; ".join([tf.get("interpretation", "") for tf in top_feats[:2]]) if top_feats else "Multivariate statistical deviation"
+                factors.append({
+                    "rule": "Machine Learning Anomaly (Isolation Forest Outlier)",
+                    "points": ml_pts,
+                    "max_points": ml_pts,
+                    "reason": f"Statistical outlier detected by Isolation Forest. Contributing deviations: {feat_desc}.",
+                    "severity": "medium",
+                    "evidence": []
+                })
 
         # Normalize score strictly between 0 and 100
         normalized_score = min(100.0, max(0.0, round(raw_score, 1)))

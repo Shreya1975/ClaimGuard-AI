@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import { 
-  UserCheck, 
-  CheckCircle2, 
-  AlertTriangle, 
-  ShieldAlert, 
-  FileQuestion, 
-  Send, 
+import {
+  UserCheck,
+  CheckCircle2,
+  AlertTriangle,
+  ShieldAlert,
+  FileQuestion,
+  Send,
   ArrowRight,
   RefreshCw,
   Info
@@ -42,11 +42,7 @@ export const HumanReview: React.FC = () => {
       setReport(repData);
 
       // Pre-select decision based on recommended action if available
-      if (repData) {
-        if (repData.recommended_action === 'escalate') setDecisionType('escalate');
-        else if (repData.recommended_action === 'request_information') setDecisionType('request_info');
-        else setDecisionType('approve_routine');
-      }
+      const [decisionType, setDecisionType] = useState('approve_routine');
     } catch (e) {
       console.error('Failed to load review data:', e);
     } finally {
@@ -63,7 +59,18 @@ export const HumanReview: React.FC = () => {
     if (!id) return;
     try {
       setSubmitting(true);
-      const items = requestedDocs.split(',').map(s => s.trim()).filter(Boolean);
+      // Requested documents are required only for request_info
+      const items =
+        decisionType === 'request_info'
+          ? requestedDocs.split(',').map(s => s.trim()).filter(Boolean)
+          : [];
+
+      // Validate only when requesting additional information
+      if (decisionType === 'request_info' && items.length === 0) {
+        alert('Please enter the documents you want to request.');
+        return;
+      }
+
       await reviewService.submitDecision(id, {
         decision_type: decisionType,
         notes,
@@ -167,11 +174,10 @@ export const HumanReview: React.FC = () => {
 
             {/* Decision Types */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <label className={`p-4 rounded-xl border cursor-pointer transition-all ${
-                decisionType === 'approve_routine'
-                  ? 'bg-emerald-50/70 border-emerald-500 ring-2 ring-emerald-500/20'
-                  : 'bg-white border-slate-200 hover:border-slate-300'
-              }`}>
+              <label className={`p-4 rounded-xl border cursor-pointer transition-all ${decisionType === 'approve_routine'
+                ? 'bg-emerald-50/70 border-emerald-500 ring-2 ring-emerald-500/20'
+                : 'bg-white border-slate-200 hover:border-slate-300'
+                }`}>
                 <input
                   type="radio"
                   name="decision"
@@ -185,11 +191,10 @@ export const HumanReview: React.FC = () => {
                 <p className="text-[11px] text-slate-500 mt-0.5">Proceed claim to settlement disbursement</p>
               </label>
 
-              <label className={`p-4 rounded-xl border cursor-pointer transition-all ${
-                decisionType === 'request_info'
-                  ? 'bg-amber-50/70 border-amber-500 ring-2 ring-amber-500/20'
-                  : 'bg-white border-slate-200 hover:border-slate-300'
-              }`}>
+              <label className={`p-4 rounded-xl border cursor-pointer transition-all ${decisionType === 'request_info'
+                ? 'bg-amber-50/70 border-amber-500 ring-2 ring-amber-500/20'
+                : 'bg-white border-slate-200 hover:border-slate-300'
+                }`}>
                 <input
                   type="radio"
                   name="decision"
@@ -203,11 +208,10 @@ export const HumanReview: React.FC = () => {
                 <p className="text-[11px] text-slate-500 mt-0.5">Ask policyholder for clarifications</p>
               </label>
 
-              <label className={`p-4 rounded-xl border cursor-pointer transition-all ${
-                decisionType === 'escalate'
-                  ? 'bg-purple-50/70 border-purple-500 ring-2 ring-purple-500/20'
-                  : 'bg-white border-slate-200 hover:border-slate-300'
-              }`}>
+              <label className={`p-4 rounded-xl border cursor-pointer transition-all ${decisionType === 'escalate'
+                ? 'bg-purple-50/70 border-purple-500 ring-2 ring-purple-500/20'
+                : 'bg-white border-slate-200 hover:border-slate-300'
+                }`}>
                 <input
                   type="radio"
                   name="decision"
@@ -226,18 +230,49 @@ export const HumanReview: React.FC = () => {
             {decisionType === 'request_info' && (
               <div>
                 <label className="block text-xs font-medium text-slate-700 mb-1">
-                  Requested Documents / Clarifications (Comma separated)
+                  Requested Documents / Clarifications (Comma separated) *
                 </label>
+
                 <input
                   type="text"
+                  required
                   value={requestedDocs}
                   onChange={(e) => setRequestedDocs(e.target.value)}
-                  placeholder="e.g. Police FIR copy, Contractor itemized labor breakdown, Ownership deed"
+                  placeholder="e.g. Police FIR copy, Repair invoice"
+                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-brand-500"
+                />
+              </div>
+            )}{decisionType === 'request_info' && (
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Requested Documents / Clarifications (Comma separated) *
+                </label>
+
+                <input
+                  type="text"
+                  required
+                  value={requestedDocs}
+                  onChange={(e) => setRequestedDocs(e.target.value)}
+                  placeholder="e.g. Police FIR copy, Repair invoice"
+                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-brand-500"
+                />
+              </div>
+            )}{decisionType === 'request_info' && (
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1">
+                  Requested Documents / Clarifications (Comma separated) *
+                </label>
+
+                <input
+                  type="text"
+                  required
+                  value={requestedDocs}
+                  onChange={(e) => setRequestedDocs(e.target.value)}
+                  placeholder="e.g. Police FIR copy, Repair invoice"
                   className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-brand-500"
                 />
               </div>
             )}
-
             {/* Adjuster Notes */}
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1">

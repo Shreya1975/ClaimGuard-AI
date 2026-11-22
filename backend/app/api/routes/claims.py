@@ -55,11 +55,11 @@ def submit_fnol(
         claim_amount=float(claim_amount),
         estimated_damage_amount=float(fnol_in.estimated_damage_amount),
         incident_date=fnol_in.incident_date,
-        incident_time=fnol_in.incident_time,
+        incident_time=fnol_in.incident_time.strip() if fnol_in.incident_time else None,
         incident_location=fnol_in.incident_location.strip(),
         incident_description=fnol_in.incident_description.strip(),
-        contact_email=fnol_in.contact_email,
-        contact_phone=fnol_in.contact_phone,
+        contact_email=fnol_in.contact_email.strip() if fnol_in.contact_email else None,
+        contact_phone=fnol_in.contact_phone.strip() if fnol_in.contact_phone else None,
         third_party_involved=fnol_in.third_party_involved,
         third_party_details=fnol_in.third_party_details,
         details=fnol_in.details,
@@ -169,6 +169,14 @@ def list_claims(
     current_user: User = Depends(get_current_user)
 ):
     query = db.query(Claim)
+    is_customer = current_user.role == "customer"
+
+    # Enforce policyholder boundary
+    if is_customer:
+        query = query.filter(
+            (Claim.created_by_id == current_user.id) |
+            (Claim.contact_email == current_user.email)
+        )
 
     if category:
         query = query.filter(Claim.category == category.lower().strip())
@@ -186,7 +194,8 @@ def list_claims(
 
     results = []
     for c in claims:
-        ra = db.query(RiskAssessment).filter(RiskAssessment.claim_id == c.id).first()
+        # Customers do not see internal risk scores or ML anomaly flags
+        ra = db.query(RiskAssessment).filter(RiskAssessment.claim_id == c.id).first() if not is_customer else None
         results.append({
             "id": c.id,
             "claim_number": c.claim_number,
@@ -197,8 +206,8 @@ def list_claims(
             "incident_date": c.incident_date,
             "status": c.status,
             "created_at": c.created_at,
-            "complexity_level": c.complexity_level or "low",
-            "ml_is_anomaly": bool(c.ml_is_anomaly),
+            "complexity_level": c.complexity_level or "low" if not is_customer else None,
+            "ml_is_anomaly": bool(c.ml_is_anomaly) if not is_customer else False,
             "risk_score": ra.risk_score if ra else None,
             "risk_category": ra.risk_category if ra else None
         })
@@ -214,6 +223,18 @@ def get_claim(
     claim = db.query(Claim).filter(Claim.id == claim_id).first()
     if not claim:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Claim not found")
+    
+    # Ownership verification for customers
+    if current_user.role == "customer":
+        is_owner = (claim.created_by_id == current_user.id) or (
+            claim.contact_email and claim.contact_email.lower() == current_user.email.lower()
+        )
+        if not is_owner:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You do not have access to view this claim."
+            )
+            
     return claim
 
 @router.get("/{claim_id}/complexity", response_model=ClaimComplexityResponse)
@@ -224,7 +245,14 @@ def get_claim_complexity(
 ):
     """
     Returns transparent claim complexity classification metrics and reasons.
+    Restricted to insurance employees.
     """
+    if current_user.role == "customer":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Claim complexity metrics are restricted to internal claims personnel."
+        )
+
     claim = db.query(Claim).filter(Claim.id == claim_id).first()
     if not claim:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Claim not found")
@@ -265,7 +293,14 @@ def get_claim_anomaly_analysis(
     """
     Hybrid Anomaly Analysis: Combines deterministic rule-based checks and
     scikit-learn Isolation Forest multivariate statistical detection.
+    Restricted to insurance employees.
     """
+    if current_user.role == "customer":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Anomaly metrics and statistical analysis are restricted to insurance investigators."
+        )
+
     claim = db.query(Claim).filter(Claim.id == claim_id).first()
     if not claim:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Claim not found")
@@ -287,9 +322,22 @@ def get_claim_anomaly_analysis(
 
     # Prepare features for ML prediction
     missing_docs = rep.missing_documents if rep else []
+    est_field = db.query(ExtractedField).filter(
+        ExtractedField.claim_id == claim_id,
+        ExtractedField.field_name.in_(["repair_estimate", "estimate_amount"])
+    ).first()
+    est_amt = claim.estimated_damage_amount
+    if not est_amt and est_field and est_field.field_value:
+        try:
+            est_amt = float(est_field.field_value)
+        except (ValueError, TypeError):
+            pass
+    if not est_amt:
+        est_amt = claim.claim_amount
+
     ml_input = {
         "claim_amount": claim.claim_amount,
-        "estimated_damage_amount": claim.estimated_damage_amount or claim.claim_amount,
+        "estimated_damage_amount": est_amt,
         "incident_date": claim.incident_date,
         "created_at": claim.created_at,
         "category": claim.category,
@@ -333,7 +381,14 @@ def get_claim_evidence_lineage(
     """
     Returns end-to-end evidence traceability and data lineage.
     Links: Claim -> Uploaded Doc -> Page -> Extracted Field -> Finding -> Risk Assessment -> Human Review.
+    Restricted to insurance employees.
     """
+    if current_user.role == "customer":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Evidence lineage graphs are restricted to claims officers and audit personnel."
+        )
+
     claim = db.query(Claim).filter(Claim.id == claim_id).first()
     if not claim:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Claim not found")
@@ -419,6 +474,20 @@ def update_claim(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Claim not found")
 
     update_data = claim_update.model_dump(exclude_unset=True)
+
+    # Customer RBAC: customers may only update their own claims and cannot alter status directly
+    if current_user.role == "customer":
+        is_owner = (claim.created_by_id == current_user.id) or (
+            claim.contact_email and claim.contact_email.lower() == current_user.email.lower()
+        )
+        if not is_owner:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Access denied: You do not have permission to modify this claim."
+            )
+        if "status" in update_data:
+            del update_data["status"]
+
     for field, val in update_data.items():
         setattr(claim, field, val)
 
@@ -444,6 +513,13 @@ def delete_claim(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
+    # RBAC: Claim deletion strictly restricted to administrators and claims officers
+    if current_user.role not in ["admin", "officer"]:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: Claim deletion is strictly restricted to claims officers and administrators."
+        )
+
     claim = db.query(Claim).filter(Claim.id == claim_id).first()
     if not claim:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Claim not found")

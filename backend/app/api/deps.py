@@ -30,7 +30,15 @@ def require_role(roles: list[str]):
         if current_user.role not in roles:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="You do not have permission to perform this action"
+                detail=f"Access denied: action requires one of the following roles: {', '.join(roles)}"
             )
         return current_user
     return role_checker
+
+def require_employee(current_user: User = Depends(get_current_user)) -> User:
+    if current_user.role not in ["officer", "investigator", "admin"]:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access restricted to insurance personnel (officers, investigators, administrators)"
+        )
+    return current_user

@@ -90,25 +90,91 @@ def check_property_estimate_vs_invoice(extracted_by_doc: Dict[str, Dict[str, Any
     est_data = extracted_by_doc.get("repair_estimate", {})
     inv_data = extracted_by_doc.get("repair_invoice", {})
     
-    est_amount = est_data.get("estimated_damage_amount") or est_data.get("estimate_amount")
-    inv_amount = inv_data.get("repair_amount") or inv_data.get("invoice_amount")
+    def _find_amount(d: Dict[str, Any], keys: List[str]) -> Optional[Any]:
+        for k in keys:
+            if k in d and d[k] is not None:
+                return d[k]
+        return None
+
+    est_amount = _find_amount(est_data, ["estimated_damage_amount", "estimate_amount", "repair_estimate"])
+    inv_amount = _find_amount(inv_data, ["repair_amount", "invoice_amount"])
     
     if est_amount is not None and inv_amount is not None:
         try:
-            e = float(est_amount)
-            i = float(inv_amount)
-            if i > e * 1.30 and (i - e) > 10000:
+            # Normalize and parse currency
+            def _to_float(v: Any) -> Optional[float]:
+                if v is None:
+                    return None
+                if isinstance(v, (int, float)):
+                    return float(v)
+                s = re.sub(r"[₹Rs\.INR$€,\s]", "", str(v))
+                m = re.search(r"\d+(?:\.\d+)?", s)
+                return float(m.group(0)) if m else None
+
+            e = _to_float(est_amount)
+            i = _to_float(inv_amount)
+
+            if e is None or i is None:
+                return findings
+
+            difference = abs(i - e)
+
+            # Edge case: zero or negative baseline estimate
+            if e <= 0:
+                if i > 0:
+                    findings.append({
+                        "finding_type": "amount_discrepancy",
+                        "field": "repair_cost",
+                        "title": "Repair Cost Discrepancy Detected",
+                        "expected_value": f"Estimated: ₹{e:,.2f}",
+                        "found_value": f"Invoice: ₹{i:,.2f}",
+                        "status": "inconsistent",
+                        "severity": "high",
+                        "explanation": (
+                            f"REPAIR COST DISCREPANCY DETECTED\n"
+                            f"- Estimated Repair Cost: ₹{e:,.2f}\n"
+                            f"- Actual Repair Invoice: ₹{i:,.2f}\n"
+                            f"- Absolute Difference: ₹{difference:,.2f}\n"
+                            f"- Percentage Difference: N/A (Baseline estimate is zero)\n"
+                            f"- Finding: Property repair invoice exceeds baseline as invoice submitted without a valid baseline contractor estimate.\n"
+                            f"- Suggested Action: Request an itemized invoice and supporting repair evidence for verification."
+                        ),
+                        "evidence_docs": [
+                            {"document": est_data.get("document_name", "repair_estimate.pdf"), "page": est_data.get("page", 1), "excerpt": f"Estimated Cost: ₹{e:,.2f}"},
+                            {"document": inv_data.get("document_name", "repair_invoice.pdf"), "page": inv_data.get("page", 1), "excerpt": f"Actual Invoice: ₹{i:,.2f}"}
+                        ]
+                    })
+                return findings
+
+            percentage_difference = (difference / e) * 100.0
+
+            # Property Threshold: Flag if invoice is significantly higher than estimate (> 30% increase and > ₹10,000 difference)
+            if i > e * 1.30 and difference > 10000:
+                # Severity determination: High if percentage diff >= 50% or absolute difference >= 50,000
+                severity = "high" if (percentage_difference >= 50.0 or difference >= 50000.0) else "medium"
+
+                explanation = (
+                    f"REPAIR COST DISCREPANCY DETECTED\n"
+                    f"- Estimated Repair Cost: ₹{e:,.2f}\n"
+                    f"- Actual Repair Invoice: ₹{i:,.2f}\n"
+                    f"- Absolute Difference: ₹{difference:,.2f}\n"
+                    f"- Percentage Difference: {percentage_difference:.1f}%\n"
+                    f"- Finding: Repair invoice exceeds the baseline estimate significantly ({percentage_difference:.1f}% increase).\n"
+                    f"- Suggested Action: Request an itemized invoice and supporting repair evidence for verification."
+                )
+
                 findings.append({
                     "finding_type": "amount_discrepancy",
-                    "field": "repair_amount",
-                    "expected_value": f"Original estimate: {e:,.2f}",
-                    "found_value": f"Total repair invoice: {i:,.2f}",
+                    "field": "repair_cost",
+                    "title": "Repair Cost Discrepancy Detected",
+                    "expected_value": f"Estimated: ₹{e:,.2f}",
+                    "found_value": f"Invoice: ₹{i:,.2f}",
                     "status": "inconsistent",
-                    "severity": "medium",
-                    "explanation": f"Property repair invoice exceeds initial estimate by {((i-e)/e)*100:.1f}%. Requires contractor line-item breakdown.",
+                    "severity": severity,
+                    "explanation": explanation,
                     "evidence_docs": [
-                        {"document": est_data.get("document_name", "repair_estimate.pdf"), "page": est_data.get("page", 1)},
-                        {"document": inv_data.get("document_name", "repair_invoice.pdf"), "page": inv_data.get("page", 1)}
+                        {"document": est_data.get("document_name", "repair_estimate.pdf"), "page": est_data.get("page", 1), "excerpt": f"Estimated Repair Cost: ₹{e:,.2f}"},
+                        {"document": inv_data.get("document_name", "repair_invoice.pdf"), "page": inv_data.get("page", 1), "excerpt": f"Actual Repair Invoice: ₹{i:,.2f}"}
                     ]
                 })
         except (ValueError, TypeError):

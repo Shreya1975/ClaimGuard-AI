@@ -263,6 +263,8 @@ class ClaimAnomalyDetector:
             "decision_score": round(decision_score, 4),
             "algorithm": "Isolation Forest (scikit-learn)",
             "contributing_features": contributing_factors,
+            "reasons": [cf["interpretation"] for cf in contributing_factors],
+            "risk_percentile": int(round(normalized_anomaly_score * 100)),
             "limitations_disclaimer": (
                 "Isolation Forest identifies multidimensional mathematical outliers against historical distributions. "
                 "An anomaly indicator signifies statistical atypicality requiring adjuster attention, "

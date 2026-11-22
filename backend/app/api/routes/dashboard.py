@@ -73,10 +73,19 @@ def get_recent_claims(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    claims = db.query(Claim).order_by(desc(Claim.created_at)).limit(limit).all()
+    query = db.query(Claim)
+    is_customer = current_user.role == "customer"
+    
+    if is_customer:
+        query = query.filter(
+            (Claim.created_by_id == current_user.id) | 
+            (Claim.contact_email == current_user.email)
+        )
+    
+    claims = query.order_by(desc(Claim.created_at)).limit(limit).all()
     results = []
     for c in claims:
-        ra = db.query(RiskAssessment).filter(RiskAssessment.claim_id == c.id).first()
+        ra = db.query(RiskAssessment).filter(RiskAssessment.claim_id == c.id).first() if not is_customer else None
         results.append({
             "id": c.id,
             "claim_number": c.claim_number,
@@ -89,3 +98,46 @@ def get_recent_claims(
             "risk_category": ra.risk_category if ra else None
         })
     return results
+
+@router.get("/customer-stats")
+def get_customer_dashboard_stats(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """
+    Computes policyholder metrics strictly for the authenticated customer.
+    No internal fraud or risk scores are calculated or exposed here.
+    """
+    user_claims_query = db.query(Claim).filter(
+        (Claim.created_by_id == current_user.id) | 
+        (Claim.contact_email == current_user.email)
+    )
+    total_claims = user_claims_query.count()
+    in_progress = user_claims_query.filter(
+        Claim.status.in_(["submitted", "extracting", "investigating", "review_required"])
+    ).count()
+    approved = user_claims_query.filter(Claim.status == "approved_routine").count()
+    action_required = user_claims_query.filter(
+        Claim.status.in_(["info_requested", "documents_required"])
+    ).count()
+    
+    recent_claims_objs = user_claims_query.order_by(desc(Claim.created_at)).limit(5).all()
+    recent_list = [{
+        "id": c.id,
+        "claim_number": c.claim_number,
+        "category": c.category,
+        "claim_amount": c.claim_amount,
+        "status": c.status,
+        "incident_date": str(c.incident_date),
+        "created_at": c.created_at
+    } for c in recent_claims_objs]
+
+    return {
+        "customer_name": current_user.full_name,
+        "customer_email": current_user.email,
+        "total_claims": total_claims,
+        "in_progress": in_progress,
+        "approved": approved,
+        "action_required": action_required,
+        "recent_claims": recent_list
+    }
