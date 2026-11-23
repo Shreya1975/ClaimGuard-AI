@@ -120,67 +120,68 @@ flowchart TD
 
 ### Frontend
 
-  Technology     Purpose
-  -------------- ----------------------------------------
-  React 18       Component-based user interface
-  TypeScript     Type-safe frontend development
-  Vite           Frontend development and build tooling
-  Tailwind CSS   Responsive UI styling
-  Recharts       Interactive charts and analytics
-  Lucide React   Interface icons
-  Axios          REST API communication
-  React Router   Client-side navigation
+| Technology | Purpose |
+|---|---|
+| React 18 | Component-based user interface |
+| TypeScript | Type-safe frontend development |
+| Vite | Frontend development and build tooling |
+| Tailwind CSS | Responsive UI styling |
+| Recharts | Interactive charts and analytics |
+| Lucide React | Interface icons |
+| Axios | REST API communication |
+| React Router | Client-side navigation |
 
 ### Backend
 
-  Technology           Purpose
-  -------------------- ------------------------------------
-  Python 3.11 / 3.12   Core backend development
-  FastAPI              REST API development
-  LangGraph            Multi-agent workflow orchestration
-  LangChain            LLM application integration
-  SQLAlchemy 2.0       Database ORM
-  Pydantic             Data validation and schemas
-  PostgreSQL 16        Relational database
-  SQLite               Local development database
-  JWT                  Authentication
+
+| Technology | Purpose |
+|---|---|
+| Python 3.11 / 3.12 | Core backend development |
+| FastAPI | REST API development |
+| LangGraph | Multi-agent workflow orchestration |
+| LangChain | LLM application integration |
+| SQLAlchemy 2.0 | Database ORM |
+| Pydantic | Data validation and schemas |
+| PostgreSQL 16 | Relational database |
+| SQLite | Local development database |
+| JWT | Authentication |
+| bcrypt | Password hashing |
   bcrypt               Password hashing
 
 ### Artificial Intelligence & Machine Learning
 
-  Technology              Purpose
-  ----------------------- ------------------------------------------
-  Google Gemini API       LLM integration and structured reasoning
-  Scikit-learn            Machine learning
-  Isolation Forest        Unsupervised anomaly detection
-  Sentence Transformers   Semantic text embeddings
-  FAISS                   Vector similarity search
-  BM25                    Keyword-based document retrieval
-  Joblib                  Model serialization and persistence
+| Technology | Purpose |
+|---|---|
+| Google Gemini API | LLM integration and structured reasoning |
+| Scikit-learn | Machine learning |
+| Isolation Forest | Unsupervised anomaly detection |
+| Sentence Transformers | Semantic text embeddings |
+| FAISS | Vector similarity search |
+| BM25 | Keyword-based document r### Document Intelligence
 
 ### Document Intelligence
+| Technology | Purpose |
+|---|---|
+| PyMuPDF | PDF text extraction |
+| Tesseract OCR | Scanned document recognition |
+| Pytesseract | Python OCR integration |
+| Pillow | Image processing |etrieval |
+| Joblib | Model serialization and persistence |
 
-  Technology      Purpose
-  --------------- ------------------------------
-  PyMuPDF         PDF text extraction
-  Tesseract OCR   Scanned document recognition
-  Pytesseract     Python OCR integration
-  Pillow          Image processing
 
-### DevOps, MLOps & Security Technologies
+## DevOps, MLOps & Security Technologies
 
-  Technology / Practice              Purpose
-  ---------------------------------- -----------------------------------------------
-  Docker                             Application containerization
-  Docker Compose                     Multi-service orchestration
-  Nginx                              Frontend production serving and reverse proxy
-  Pytest                             Automated testing and workflow validation
-  Joblib                             Machine-learning model persistence
-  Git and GitHub                     Version control
-  JWT and bcrypt                     Authentication and password security
-  Role-Based Access Control (RBAC)   Access management
-  Audit Logging                      Investigation and user activity traceability
-
+| Technology / Practice | Purpose |
+|---|---|
+| Docker | Application containerization |
+| Docker Compose | Multi-service orchestration |
+| Nginx | Frontend production serving and reverse proxy |
+| Pytest | Automated testing and workflow validation |
+| Joblib | Machine-learning model persistence |
+| Git and GitHub | Version control |
+| JWT and bcrypt | Authentication and password security |
+| Role-Based Access Control (RBAC) | Access management |
+| Audit Logging | Investigation and user activity traceability |
 ------------------------------------------------------------------------
 
 ## 4. Engineering Practices & Implementation Concepts
@@ -436,29 +437,17 @@ ClaimGuard AI follows a responsible AI approach:
 
 ## 10. Project Information
 
-  -----------------------------------------------------------------------
-  Attribute                           Details
-  ----------------------------------- -----------------------------------
-  Project Name                        ClaimGuard AI 2.0
+ 
+  ## Project Overview
 
-  Domain                              InsurTech -- Motor and Property
-                                      Insurance
-
-  Category                            Agentic AI, Generative AI, Machine
-                                      Learning, Full-Stack Development
-
-  Architecture                        Multi-Agent AI with
-                                      Human-in-the-Loop Governance
-
-  Engineering Concepts                RAG, MLOps-related practices,
-                                      DevOps, Application Security, REST
-                                      APIs, Containerization, Automated
-                                      Testing
-
-  Primary Technologies                Python, React, FastAPI, LangGraph,
-                                      LangChain, Google Gemini, FAISS,
-                                      Scikit-learn, PostgreSQL, Docker
-  -----------------------------------------------------------------------
+| Attribute | Details |
+|---|---|
+| Project Name | ClaimGuard AI 2.0 |
+| Domain | InsurTech – Motor and Property Insurance |
+| Category | Agentic AI, Generative AI, Machine Learning, Full-Stack Development |
+| Architecture | Multi-Agent AI with Human-in-the-Loop Governance |
+| Engineering Concepts | RAG, MLOps-related practices, DevOps, Application Security, REST APIs, Containerization, Automated Testing |
+| Primary Technologies | Python, React, FastAPI, LangGraph, LangChain, Google Gemini, FAISS, Scikit-learn, PostgreSQL, Docker |
 
 **Data Disclaimer:** All demonstration claim records, policy schedules,
 claimant details, invoices, and supporting documents are synthetic and
