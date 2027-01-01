@@ -24,11 +24,9 @@ from app.schemas.claim import (
     FNOLCreate,
     FNOLResponse,
     ClaimComplexityResponse,
-    AnomalyDetectionResponse
 )
 from app.schemas.investigation import EvidenceLineageNode
 from app.services.complexity_service import complexity_service
-from app.ml.anomaly_detector import claim_anomaly_detector
 from app.api.deps import get_current_user
 
 router = APIRouter(prefix="/claims", tags=["Claims"])
@@ -194,8 +192,9 @@ def list_claims(
 
     results = []
     for c in claims:
-        # Customers do not see internal risk scores or ML anomaly flags
+        # Customers do not see internal risk scores
         ra = db.query(RiskAssessment).filter(RiskAssessment.claim_id == c.id).first() if not is_customer else None
+        risk_cat = ra.risk_category if ra else None
         results.append({
             "id": c.id,
             "claim_number": c.claim_number,
@@ -207,9 +206,9 @@ def list_claims(
             "status": c.status,
             "created_at": c.created_at,
             "complexity_level": c.complexity_level or "low" if not is_customer else None,
-            "ml_is_anomaly": bool(c.ml_is_anomaly) if not is_customer else False,
             "risk_score": ra.risk_score if ra else None,
-            "risk_category": ra.risk_category if ra else None
+            "risk_category": risk_cat,
+            "risk_level": risk_cat.title() if risk_cat else None,
         })
 
     return results
@@ -284,94 +283,6 @@ def get_claim_complexity(
         "metrics": comp["metrics"]
     }
 
-@router.get("/{claim_id}/anomaly", response_model=AnomalyDetectionResponse)
-def get_claim_anomaly_analysis(
-    claim_id: int,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
-):
-    """
-    Hybrid Anomaly Analysis: Combines deterministic rule-based checks and
-    scikit-learn Isolation Forest multivariate statistical detection.
-    Restricted to insurance employees.
-    """
-    if current_user.role == "customer":
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Anomaly metrics and statistical analysis are restricted to insurance investigators."
-        )
-
-    claim = db.query(Claim).filter(Claim.id == claim_id).first()
-    if not claim:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Claim not found")
-
-    docs = db.query(Document).filter(Document.claim_id == claim_id).all()
-    findings = db.query(AgentFinding).filter(AgentFinding.claim_id == claim_id).all()
-    rep = db.query(InvestigationReport).filter(InvestigationReport.claim_id == claim_id).first()
-
-    rule_anomalies = []
-    for f in findings:
-        if f.status in ["inconsistent", "flagged"]:
-            rule_anomalies.append({
-                "rule": f.title or f.field,
-                "finding_type": f.finding_type,
-                "severity": f.severity,
-                "description": f.explanation,
-                "evidence_sources": f.evidence_docs
-            })
-
-    # Prepare features for ML prediction
-    missing_docs = rep.missing_documents if rep else []
-    est_field = db.query(ExtractedField).filter(
-        ExtractedField.claim_id == claim_id,
-        ExtractedField.field_name.in_(["repair_estimate", "estimate_amount"])
-    ).first()
-    est_amt = claim.estimated_damage_amount
-    if not est_amt and est_field and est_field.field_value:
-        try:
-            est_amt = float(est_field.field_value)
-        except (ValueError, TypeError):
-            pass
-    if not est_amt:
-        est_amt = claim.claim_amount
-
-    ml_input = {
-        "claim_amount": claim.claim_amount,
-        "estimated_damage_amount": est_amt,
-        "incident_date": claim.incident_date,
-        "created_at": claim.created_at,
-        "category": claim.category,
-        "third_party_involved": claim.third_party_involved,
-        "documents": [d.id for d in docs],
-        "missing_documents": missing_docs,
-        "inconsistencies": [f for f in findings if f.status == "inconsistent"],
-        "high_severity_findings": [f for f in findings if f.severity == "high"]
-    }
-
-    ml_prediction = claim_anomaly_detector.predict(ml_input)
-
-    # Combined assessment text
-    is_ml_anom = ml_prediction["is_anomaly"]
-    rule_count = len(rule_anomalies)
-
-    if is_ml_anom and rule_count > 0:
-        combined = f"High Anomaly: Both deterministic rules ({rule_count} contradictions) and ML Isolation Forest indicate statistical and documentary atypicality."
-    elif is_ml_anom:
-        combined = "Statistical Outlier: Isolation Forest detected atypical multivariate financial/documentary features, though explicit rules passed."
-    elif rule_count > 0:
-        combined = f"Rule Flagged: {rule_count} specific documentary contradictions identified by deterministic cross-document rules."
-    else:
-        combined = "Normal Distribution: Claim exhibits standard financial and documentary characteristics consistent with verified historical claims."
-
-    return {
-        "claim_id": claim.id,
-        "claim_number": claim.claim_number,
-        "rule_based_anomalies": rule_anomalies,
-        "ml_anomaly_detection": ml_prediction,
-        "combined_assessment": combined,
-        "limitations_disclaimer": ml_prediction["limitations_disclaimer"]
-    }
-
 @router.get("/{claim_id}/evidence-lineage", response_model=EvidenceLineageNode)
 def get_claim_evidence_lineage(
     claim_id: int,
@@ -437,9 +348,9 @@ def get_claim_evidence_lineage(
     risk_data = {
         "risk_score": ra.risk_score if ra else 0.0,
         "risk_category": ra.risk_category if ra else "low",
+        "risk_level": (ra.risk_category.title() if ra and ra.risk_category else "Low"),
         "complexity_level": claim.complexity_level or "low",
-        "ml_is_anomaly": bool(claim.ml_is_anomaly),
-        "factor_breakdown": ra.factor_breakdown if ra else []
+        "factor_breakdown": ra.factor_breakdown if ra else [],
     }
 
     decisions_data = [{
@@ -458,7 +369,7 @@ def get_claim_evidence_lineage(
         "documents": docs_data,
         "extracted_evidence": fields_data,
         "verification_findings": findings_data,
-        "risk_and_anomaly": risk_data,
+        "risk_and_evidence": risk_data,
         "human_decisions": decisions_data
     }
 

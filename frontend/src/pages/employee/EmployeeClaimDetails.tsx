@@ -44,7 +44,6 @@ import {
   RiskAssessment, 
   InvestigationReport,
   ClaimComplexity,
-  AnomalyAnalysis,
   AuditLogItem 
 } from '../../types';
 
@@ -56,7 +55,6 @@ export const EmployeeClaimDetails: React.FC = () => {
   const [riskAssessment, setRiskAssessment] = useState<RiskAssessment | null>(null);
   const [report, setReport] = useState<InvestigationReport | null>(null);
   const [complexity, setComplexity] = useState<ClaimComplexity | null>(null);
-  const [anomalyAnalysis, setAnomalyAnalysis] = useState<AnomalyAnalysis | null>(null);
   const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>([]);
 
   // 4 Primary Enterprise Tabs
@@ -72,13 +70,12 @@ export const EmployeeClaimDetails: React.FC = () => {
     if (!id) return;
     try {
       setLoading(true);
-      const [claimData, docsData, findingsData, repData, compData, anomData, logsData] = await Promise.all([
+      const [claimData, docsData, findingsData, repData, compData, logsData] = await Promise.all([
         claimsService.getById(id),
         documentsService.list(id).catch(() => []),
         investigationService.getFindings(id).catch(() => []),
         investigationService.getReport(id).catch(() => null),
         claimsService.getComplexity(id).catch(() => null),
-        claimsService.getAnomalyAnalysis(id).catch(() => null),
         auditService.getLogs(id).catch(() => [])
       ]);
 
@@ -87,7 +84,6 @@ export const EmployeeClaimDetails: React.FC = () => {
       setFindings(findingsData);
       setReport(repData);
       setComplexity(compData);
-      setAnomalyAnalysis(anomData);
       setAuditLogs(logsData);
 
       if (claimData.risk_score !== undefined && claimData.risk_score !== null) {
@@ -389,10 +385,12 @@ export const EmployeeClaimDetails: React.FC = () => {
                   <option value="other">General Document</option>
                   <option value="repair_invoice">Repair Invoice</option>
                   <option value="repair_estimate">Workshop Estimate</option>
-                  <option value="rc_book">Registration (RC)</option>
+                  <option value="rc">Registration (RC)</option>
                   <option value="driving_license">Driver's License</option>
-                  <option value="incident_photos">Scene Photos</option>
-                  <option value="fir_report">Police FIR</option>
+                  <option value="photo">Scene Photos</option>
+                  <option value="fir">Police FIR</option>
+                  <option value="incident_report">Incident Report</option>
+                  <option value="ownership_proof">Property Ownership Proof</option>
                 </select>
 
                 <label className="px-3.5 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-500 text-white font-semibold text-xs cursor-pointer shadow-sm transition-colors flex items-center gap-1.5">

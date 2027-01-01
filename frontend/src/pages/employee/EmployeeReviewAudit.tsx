@@ -387,9 +387,12 @@ export const EmployeeReviewAudit: React.FC = () => {
                   <span className="font-bold uppercase text-brand-700">{claim.complexity_level || 'Low'}</span>
                 </div>
                 <div className="flex justify-between py-1 border-b border-slate-100">
-                  <span className="text-slate-500">ML Anomaly Outlier:</span>
-                  <span className={`font-bold ${claim.ml_is_anomaly ? 'text-rose-600' : 'text-slate-700'}`}>
-                    {claim.ml_is_anomaly ? 'Outlier Flagged' : 'Normal'}
+                  <span className="text-slate-500">Risk Tier:</span>
+                  <span className={`font-bold uppercase ${
+                    claim.risk_category === 'high' ? 'text-rose-600' :
+                    claim.risk_category === 'medium' ? 'text-amber-600' : 'text-emerald-700'
+                  }`}>
+                    {claim.risk_level || claim.risk_category || 'Pending'}
                   </span>
                 </div>
                 <div className="flex justify-between py-1 border-b border-slate-100">

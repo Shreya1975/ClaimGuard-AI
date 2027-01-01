@@ -9,6 +9,7 @@ from app.models.agent_run import AgentRun
 from app.models.audit_log import AuditLog
 from app.services.ocr_service import OCRService
 from app.services.document_service import DocumentService
+from app.insurance.document_config import normalize_document_type
 from app.utils.logger import logger
 
 class DocumentExtractionAgent:
@@ -48,13 +49,17 @@ class DocumentExtractionAgent:
             if has_ocr:
                 doc.is_ocr_applied = True
 
-            # 2. Classify document type using deterministic classifier
+            # 2. Classify document type using deterministic classifier + alias normalization
+            existing_norm = normalize_document_type(doc.document_type, category)
             classified_type = DocumentService.classify_document(doc.original_filename, pages, category)
             if classified_type and classified_type != "other":
-                doc.document_type = classified_type
+                doc.document_type = normalize_document_type(classified_type, category)
                 logs.append({"step": "classified", "doc": doc.original_filename, "type": doc.document_type})
-            elif not doc.document_type or doc.document_type == "other":
-                doc.document_type = classified_type or "other"
+            elif existing_norm and existing_norm != "other":
+                doc.document_type = existing_norm
+                logs.append({"step": "normalized_existing", "doc": doc.original_filename, "type": doc.document_type})
+            else:
+                doc.document_type = "other"
                 logs.append({"step": "classified", "doc": doc.original_filename, "type": doc.document_type})
 
             # 3. Extract structured entities

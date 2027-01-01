@@ -88,7 +88,7 @@ def test_customer_portal_rbac_and_data_isolation(db_session, test_customer, test
     cust_list = claims.list_claims(category=None, status=None, search=None, db=db_session, current_user=test_customer)
     assert all(c["customer_name"] == "Rajesh Kumar" for c in cust_list)
     assert all(c["risk_score"] is None for c in cust_list)
-    assert all(c["ml_is_anomaly"] is False for c in cust_list)
+    assert all(c["risk_category"] is None for c in cust_list)
 
     # 4. Customer blocked from internal investigation endpoints
     with pytest.raises(HTTPException) as exc_info:
@@ -96,7 +96,7 @@ def test_customer_portal_rbac_and_data_isolation(db_session, test_customer, test
     assert exc_info.value.status_code == 403
 
     with pytest.raises(HTTPException) as exc_info:
-        claims.get_claim_anomaly_analysis(claim_id=claim_id, db=db_session, current_user=test_customer)
+        investigation.get_risk_assessment(claim_id=claim_id, db=db_session, current_user=test_customer)
     assert exc_info.value.status_code == 403
 
     with pytest.raises(HTTPException) as exc_info:

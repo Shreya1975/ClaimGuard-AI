@@ -261,7 +261,7 @@ class PDFReportService:
         story.append(Spacer(1, 25))
 
         story.append(Paragraph("INSURANCE CLAIMS INVESTIGATION & RISK ASSESSMENT REPORT", styles["title"]))
-        story.append(Paragraph("Evidence-Driven Multi-Agent FNOL Processing, Deterministic Anomaly Detection & Policy Intelligence", styles["subtitle"]))
+        story.append(Paragraph("Evidence-Driven Multi-Agent FNOL Processing, Cross-Document Consistency & Explainable Risk Assessment", styles["subtitle"]))
 
         # Metadata Summary Card on Cover
         r_score = risk_assessment.risk_score if risk_assessment else 0.0
@@ -323,12 +323,16 @@ class PDFReportService:
         story.append(Spacer(1, 8))
 
         # Metric badges block
+        rep_meta = report.anomaly_results if (report and isinstance(report.anomaly_results, dict)) else {}
+        amt_ratio_val = rep_meta.get("amount_ratio")
+        amt_ratio_label = f"{amt_ratio_val:.2f}x" if isinstance(amt_ratio_val, (int, float)) else "N/A"
+        complete_flag = rep_meta.get("assessment_complete", True)
         exec_metrics = [
             [
-                Paragraph(f"<b>ASSESSED RISK</b><br/><font size=12 color='{badge_color.hexval()}'>{r_score:.1f} / 100</font><br/>{r_cat} Priority", styles["td"]),
+                Paragraph(f"<b>ASSESSED RISK</b><br/><font size=12 color='{badge_color.hexval()}'>{r_score:.0f} / 100</font><br/>{r_cat} Risk", styles["td"]),
                 Paragraph(f"<b>COMPLEXITY</b><br/><font size=12 color='#1e3a8a'>{comp_lvl}</font><br/>Routing Tier", styles["td"]),
-                Paragraph(f"<b>DISCREPANCIES</b><br/><font size=12 color='#dc2626'>{len(findings)}</font><br/>Agent Findings", styles["td"]),
-                Paragraph(f"<b>ML ANOMALY</b><br/><font size=12 color='{'#dc2626' if claim.ml_is_anomaly else '#16a34a'}'>{'DETECTED' if claim.ml_is_anomaly else 'NORMAL'}</font><br/>Isolation Forest", styles["td"])
+                Paragraph(f"<b>AMOUNT RATIO</b><br/><font size=12 color='#1e3a8a'>{amt_ratio_label}</font><br/>Claimed / Estimate", styles["td"]),
+                Paragraph(f"<b>ASSESSMENT</b><br/><font size=12 color='{'#16a34a' if complete_flag else '#d97706'}'>{'COMPLETE' if complete_flag else 'INCOMPLETE'}</font><br/>{'All Inputs Verified' if complete_flag else 'Manual Check Needed'}", styles["td"])
             ]
         ]
         exec_metrics_table = Table(exec_metrics, colWidths=[135, 135, 135, 135])
@@ -523,57 +527,33 @@ class PDFReportService:
         story.append(findings_table)
 
         # =========================================================================
-        # SECTION 8: HYBRID ANOMALY DETECTION (RULES + ISOLATION FOREST)
+        # SECTION 8: EVIDENCE-BASED WEIGHTED CATEGORY BREAKDOWN
         # =========================================================================
-        add_section_header("7. HYBRID ANOMALY DETECTION (DETERMINISTIC RULES + ISOLATION FOREST ML)")
-        ml_anom = bool(claim.ml_is_anomaly)
-        ml_score = float(claim.ml_anomaly_score or 0.0)
-        ml_expl = claim.ml_anomaly_explanation if isinstance(claim.ml_anomaly_explanation, dict) else {}
-        top_feats = ml_expl.get("contributing_features", [])
+        add_section_header("7. EVIDENCE-BASED RISK ANALYSIS (CATEGORY BREAKDOWN)")
+        cat_bd = rep_meta.get("category_breakdown") if isinstance(rep_meta.get("category_breakdown"), dict) else {}
+        delay_days_val = rep_meta.get("submission_delay_days")
+        delay_text = f"{delay_days_val} days" if delay_days_val is not None else "N/A"
+        missing_docs_list = rep_meta.get("missing_documents") if isinstance(rep_meta.get("missing_documents"), list) else (report.missing_documents if report and report.missing_documents else [])
 
-        anom_overview_data = [
-            [Paragraph("<b>Detection Engine</b>", styles["th"]), Paragraph("<b>Outcome</b>", styles["th"]), Paragraph("<b>Diagnostic Summary</b>", styles["th"])],
-            [
-                Paragraph("Deterministic Rule Engine", styles["td"]),
-                Paragraph(f"{len(findings)} Finding(s) Flagged", styles["td"]),
-                Paragraph("Evaluates dates, registration numbers, duplicate invoices, and repair cost thresholds.", styles["td"])
-            ],
-            [
-                Paragraph("Machine Learning (Isolation Forest)", styles["td"]),
-                Paragraph(f"<b>{'STATISTICAL OUTLIER' if ml_anom else 'NORMAL VARIANCE'}</b>", styles["td"]),
-                Paragraph(f"Anomaly Score: {ml_score:.3f} | Decision Threshold: 0.150", styles["td"])
-            ]
+        cat_overview_data = [
+            [Paragraph("<b>Risk Category</b>", styles["th"]), Paragraph("<b>Points / Max</b>", styles["th"]), Paragraph("<b>Basis</b>", styles["th"])],
+            [Paragraph("Financial Inconsistencies", styles["td"]), Paragraph(f"<b>{cat_bd.get('financial_inconsistencies', 0)} / 30</b>", styles["td"]), Paragraph(f"Claimed / Estimated repair ratio: {amt_ratio_label}", styles["td"])],
+            [Paragraph("Cross-Document Contradictions", styles["td"]), Paragraph(f"<b>{cat_bd.get('cross_document_contradictions', 0)} / 30</b>", styles["td"]), Paragraph("Verified date, location, time, and third-party/damage conflicts", styles["td"])],
+            [Paragraph("Missing Mandatory Documents", styles["td"]), Paragraph(f"<b>{cat_bd.get('missing_mandatory_documents', 0)} / 20</b>", styles["td"]), Paragraph(f"Missing: {', '.join(missing_docs_list) if missing_docs_list else 'None'}", styles["td"])],
+            [Paragraph("Claim Submission Delay", styles["td"]), Paragraph(f"<b>{cat_bd.get('submission_delay', 0)} / 10</b>", styles["td"]), Paragraph(f"Stored submission lag: {delay_text}", styles["td"])],
+            [Paragraph("Identity Inconsistencies", styles["td"]), Paragraph(f"<b>{cat_bd.get('identity_inconsistencies', 0)} / 10</b>", styles["td"]), Paragraph("Policyholder identity and vehicle/property identity checks", styles["td"])],
+            [Paragraph("<b>TOTAL RISK SCORE</b>", styles["th"]), Paragraph(f"<b>{r_score:.0f} / 100 ({r_cat})</b>", styles["th"]), Paragraph(f"Human Review Required: {'Yes' if rep_meta.get('human_review_required', r_score > 30) else 'No'}", styles["th"])],
         ]
-        anom_overview_table = Table(anom_overview_data, colWidths=[150, 140, 250])
+        anom_overview_table = Table(cat_overview_data, colWidths=[180, 110, 250])
         anom_overview_table.setStyle(TableStyle([
             ('BACKGROUND', (0,0), (-1,0), colors.HexColor('#f1f5f9')),
+            ('BACKGROUND', (0,-1), (-1,-1), colors.HexColor('#eff6ff')),
             ('BOX', (0,0), (-1,-1), 0.5, colors.HexColor('#cbd5e1')),
             ('INNERGRID', (0,0), (-1,-1), 0.5, colors.HexColor('#e2e8f0')),
             ('PADDING', (0,0), (-1,-1), 5),
             ('VALIGN', (0,0), (-1,-1), 'MIDDLE')
         ]))
         story.append(anom_overview_table)
-
-        if top_feats:
-            story.append(Spacer(1, 4))
-            story.append(Paragraph("<b>Isolation Forest Contributing Feature Deviations:</b>", styles["h2"]))
-            feat_headers = [Paragraph("<b>Feature Name</b>", styles["th"]), Paragraph("<b>Feature Value</b>", styles["th"]), Paragraph("<b>Z-Score Deviation</b>", styles["th"]), Paragraph("<b>Interpretation</b>", styles["th"])]
-            feat_rows = [feat_headers]
-            for tf in top_feats[:3]:
-                feat_rows.append([
-                    Paragraph(str(tf.get("feature", "")).replace("_", " ").title(), styles["td"]),
-                    Paragraph(f"{tf.get('value', 0):.2f}", styles["td"]),
-                    Paragraph(f"{tf.get('deviation_zscore', 0):.2f}&sigma;", styles["td"]),
-                    Paragraph(str(tf.get("interpretation", "")), styles["td"])
-                ])
-            feat_table = Table(feat_rows, colWidths=[120, 80, 80, 260])
-            feat_table.setStyle(TableStyle([
-                ('BACKGROUND', (0,0), (-1,0), colors.HexColor('#f8fafc')),
-                ('BOX', (0,0), (-1,-1), 0.5, colors.HexColor('#e2e8f0')),
-                ('INNERGRID', (0,0), (-1,-1), 0.5, colors.HexColor('#f1f5f9')),
-                ('PADDING', (0,0), (-1,-1), 4)
-            ]))
-            story.append(feat_table)
 
         # =========================================================================
         # SECTION 9: AGENT 4 - EXPLAINABLE RISK ASSESSMENT
@@ -592,10 +572,10 @@ class PDFReportService:
             factor_rows = [factor_headers]
             for f in factors:
                 factor_rows.append([
-                    Paragraph(str(f.get("rule", "")), styles["td"]),
-                    Paragraph(f"+{f.get('points', 0):.1f} pts", styles["bold"]),
+                    Paragraph(str(f.get("factor") or f.get("rule", "")), styles["td"]),
+                    Paragraph(f"+{float(f.get('points', 0)):.0f} pts", styles["bold"]),
                     Paragraph(str(f.get("severity", "")).upper(), styles["td"]),
-                    Paragraph(str(f.get("reason", "")), styles["td"])
+                    Paragraph(str(f.get("explanation") or f.get("reason", "")), styles["td"])
                 ])
             factor_table = Table(factor_rows, colWidths=[150, 70, 70, 250])
             factor_table.setStyle(TableStyle([
@@ -702,7 +682,7 @@ class PDFReportService:
         disclosure_text = (
             "<b>PLATFORM MANDATE:</b> ClaimGuard AI operates under strict Human-In-The-Loop (HITL) architectural constraints. "
             "No automated claim denial, repudiation, or binding settlement is performed by AI agents or machine learning models. "
-            "All risk scores, anomaly metrics, and policy extractions function exclusively as decision-support heuristics to assist "
+            "All risk scores, cross-document checks, and policy extractions function exclusively as decision-support indicators to assist "
             "licensed claims adjusters in prioritizing evidentiary reviews and identifying potential documentation discrepancies."
         )
         disclosure_table = Table([[Paragraph(disclosure_text, styles["callout"])]], colWidths=[page_width])

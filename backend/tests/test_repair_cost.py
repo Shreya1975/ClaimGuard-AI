@@ -2,7 +2,7 @@ import pytest
 from app.insurance.motor_rules import check_motor_estimate_vs_invoice
 from app.insurance.property_rules import check_property_estimate_vs_invoice
 from app.services.document_service import DocumentService
-from app.services.risk_service import risk_service, RISK_RULE_WEIGHTS
+from app.services.risk_service import risk_service
 
 
 class TestRepairCostDiscrepancy:
@@ -47,16 +47,20 @@ class TestRepairCostDiscrepancy:
         assert "₹500,000.00" in finding["explanation"]
         assert "REPAIR COST DISCREPANCY DETECTED" in finding["explanation"]
 
-        # Verify risk assessment score integration
+        # Verify risk assessment score integration (6.0x ratio -> 30 pts)
         score, category, factors, explanation = risk_service.calculate_risk_score(
             findings=motor_findings,
-            missing_documents=[]
+            missing_documents=[],
+            claimed_amount=600000.0,
+            estimated_repair_amount=100000.0,
+            incident_date="2026-10-12",
+            submission_date="2026-10-15",
         )
-        assert score >= 15.0
-        amount_factor = next((f for f in factors if "Amount Discrepancy" in f["rule"] or "amount_discrepancy" in f["rule"].lower()), None)
-        assert amount_factor is not None
-        assert amount_factor["points"] == 15.0
-        assert amount_factor["severity"] == "high"
+        assert score == 30.0
+        fin_factor = next((f for f in factors if f.get("category") == "financial_inconsistencies"), None)
+        assert fin_factor is not None
+        assert fin_factor["points"] == 30
+        assert fin_factor["severity"].lower() == "high"
 
     def test_case_c_matching_amounts(self):
         """Case C: Exact matching estimate and invoice -> No finding."""
@@ -146,29 +150,24 @@ class TestRepairCostDiscrepancy:
         assert prop_findings[0]["severity"] == "medium"
         assert "45.0%" in prop_findings[0]["explanation"]
 
-    def test_isolation_forest_deduplication_in_risk_service(self):
-        """Verifies that an Isolation Forest amount outlier does not double-count if amount_discrepancy rule already triggered."""
+    def test_financial_inconsistency_not_double_counted_with_amount_finding(self):
+        """Verifies that amount_discrepancy finding does not double-count on top of financial amount_ratio."""
         findings = [{
             "finding_type": "amount_discrepancy",
             "field": "repair_cost",
+            "status": "inconsistent",
             "severity": "high",
             "explanation": "500% discrepancy detected"
         }]
-        ml_result = {
-            "is_anomaly": True,
-            "anomaly_score": 0.45,
-            "contributing_features": [
-                {"feature": "amount_ratio", "interpretation": "Billed to estimate amount ratio 6.0"}
-            ]
-        }
-        score, category, factors, explanation = risk_service.calculate_risk_score(
+        result = risk_service.evaluate_risk(
             findings=findings,
             missing_documents=[],
-            ml_anomaly_result=ml_result
+            claimed_amount=600000.0,
+            estimated_repair_amount=100000.0,
+            incident_date="2026-10-12",
+            submission_date="2026-10-15",
         )
-        # amount_discrepancy should give 15.0 pts
-        # Corroborating ML factor should give 0.0 pts (deduplicated)
-        assert score == 15.0
-        ml_factor = next((f for f in factors if "Corroborating" in f["rule"]), None)
-        assert ml_factor is not None
-        assert ml_factor["points"] == 0.0
+        assert result["category_breakdown"]["financial_inconsistencies"] == 30
+        assert result["category_breakdown"]["cross_document_contradictions"] == 0
+        assert result["risk_score"] == 30
+        assert result["assessment_complete"] is True

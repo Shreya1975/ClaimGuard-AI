@@ -57,18 +57,16 @@ export interface Claim {
   third_party_involved?: boolean;
   third_party_details?: Record<string, any>;
 
-  // Complexity & Anomaly
+  // Complexity & Risk Summary
   complexity_level?: 'low' | 'medium' | 'high';
   complexity_reasons?: string[];
-  ml_anomaly_score?: number;
-  ml_is_anomaly?: boolean;
-  ml_anomaly_explanation?: any;
 
   details: Record<string, any>;
   created_at: string;
   updated_at: string;
   risk_score?: number;
   risk_category?: 'low' | 'medium' | 'high';
+  risk_level?: string;
   documents: DocumentBrief[];
 }
 
@@ -164,12 +162,33 @@ export interface AgentRun {
 }
 
 export interface RiskFactor {
+  factor?: string;
   rule: string;
+  category?: string;
   points: number;
   max_points: number;
   reason: string;
-  severity: 'low' | 'medium' | 'high';
+  explanation?: string;
+  severity: 'low' | 'medium' | 'high' | 'Low' | 'Medium' | 'High';
   evidence?: AgentEvidenceRef[];
+}
+
+export interface RiskCategoryBreakdown {
+  financial_inconsistencies: number;
+  cross_document_contradictions: number;
+  missing_mandatory_documents: number;
+  submission_delay: number;
+  identity_inconsistencies: number;
+}
+
+export interface RiskContradiction {
+  finding_type: string;
+  field: string;
+  submitted_value?: string | null;
+  extracted_value?: string | null;
+  source_document?: string | null;
+  severity: string;
+  explanation: string;
 }
 
 export interface RiskAssessment {
@@ -177,8 +196,28 @@ export interface RiskAssessment {
   claim_id: number;
   risk_score: number;
   risk_category: 'low' | 'medium' | 'high';
+  risk_level: string;
+  assessment_complete: boolean;
+  incomplete_reasons: string[];
+  amount_ratio?: number | null;
+  submission_delay_days?: number | null;
+  category_breakdown: RiskCategoryBreakdown;
+  category_max_points: Record<string, number>;
+  risk_factors: RiskFactor[];
   factor_breakdown: RiskFactor[];
+  contradictions: RiskContradiction[];
+  missing_documents: string[];
+  coverage_issues: Array<{
+    finding_type: string;
+    field: string;
+    severity: string;
+    explanation: string;
+    evidence_docs?: AgentEvidenceRef[];
+  }>;
+  recommendation: string;
+  human_review_required: boolean;
   explanation: string;
+  governance_disclaimer?: string;
   created_at: string;
 }
 
@@ -211,32 +250,6 @@ export interface ClaimComplexity {
   metrics: Record<string, any>;
 }
 
-export interface ContributingFeature {
-  feature: string;
-  value: number;
-  expected_mean: number;
-  z_score: number;
-  interpretation: string;
-}
-
-export interface AnomalyAnalysis {
-  claim_id: number;
-  claim_number: string;
-  rule_based_anomalies: any[];
-  ml_anomaly_detection: {
-    is_anomaly: boolean;
-    anomaly_score: number;
-    decision_score: number;
-    algorithm: string;
-    contributing_features: ContributingFeature[];
-    limitations_disclaimer: string;
-    risk_percentile?: number;
-    reasons?: string[];
-  };
-  combined_assessment: string;
-  limitations_disclaimer: string;
-}
-
 export interface EvidenceLineageNode {
   claim_id: number;
   claim_number: string;
@@ -244,7 +257,7 @@ export interface EvidenceLineageNode {
   documents: any[];
   extracted_evidence: any[];
   verification_findings: any[];
-  risk_and_anomaly: any;
+  risk_and_evidence: any;
   human_decisions: any[];
 }
 

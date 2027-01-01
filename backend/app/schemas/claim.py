@@ -19,12 +19,9 @@ class ClaimBase(BaseModel):
     third_party_involved: bool = False
     third_party_details: Dict[str, Any] = Field(default_factory=dict)
     
-    # Complexity & ML Anomaly
+    # Complexity (legacy DB columns retained safely on model only, not exposed for ML anomaly)
     complexity_level: Optional[str] = "low"
     complexity_reasons: List[str] = Field(default_factory=list)
-    ml_anomaly_score: Optional[float] = None
-    ml_is_anomaly: Optional[bool] = False
-    ml_anomaly_explanation: Dict[str, Any] = Field(default_factory=dict)
     
     details: Dict[str, Any] = Field(default_factory=dict)
 
@@ -112,9 +109,9 @@ class ClaimListResponse(BaseModel):
     status: str
     created_at: datetime
     complexity_level: Optional[str] = "low"
-    ml_is_anomaly: Optional[bool] = False
     risk_score: Optional[float] = None
     risk_category: Optional[str] = None
+    risk_level: Optional[str] = None
 
 class ClaimComplexityResponse(BaseModel):
     claim_id: int
@@ -124,11 +121,3 @@ class ClaimComplexityResponse(BaseModel):
     reasons: List[str]
     recommended_reviewer_tier: str
     metrics: Dict[str, Any]
-
-class AnomalyDetectionResponse(BaseModel):
-    claim_id: int
-    claim_number: str
-    rule_based_anomalies: List[Dict[str, Any]]
-    ml_anomaly_detection: Dict[str, Any]
-    combined_assessment: str
-    limitations_disclaimer: str

@@ -16,7 +16,6 @@ from app.services.document_service import DocumentService
 from app.services.risk_service import RiskService
 from app.services.complexity_service import ComplexityService
 from app.services.report_service import ReportService
-from app.ml.anomaly_detector import ClaimAnomalyDetector
 
 # 1. Successful FNOL submission
 def test_01_successful_fnol_submission(db_session, test_officer):
@@ -181,60 +180,60 @@ def test_09_rule_based_anomaly_detection():
     assert findings[0]["status"] == "inconsistent"
     assert "exceeds" in findings[0]["explanation"]
 
-# 10. ML anomaly detection (Isolation Forest)
-def test_10_ml_anomaly_detection():
-    detector = ClaimAnomalyDetector()
-    # Test normal claim
-    normal_claim = {
-        "claim_amount": 45000.0,
-        "estimated_damage_amount": 43500.0,
-        "incident_date": "2026-10-12",
-        "category": "motor",
-        "third_party_involved": False,
-        "documents": [1, 2, 3, 4],
-        "missing_documents": [],
-        "inconsistencies": [],
-        "high_severity_findings": []
-    }
-    res_normal = detector.predict(normal_claim)
-    assert "is_anomaly" in res_normal
-    assert "anomaly_score" in res_normal
-    assert "limitations_disclaimer" in res_normal
-    assert res_normal["algorithm"] == "Isolation Forest (scikit-learn)"
+# 10. Explainable weighted risk assessment replaces Isolation Forest
+def test_10_explainable_risk_assessment():
+    res_low = RiskService.evaluate_risk(
+        findings=[],
+        missing_documents=[],
+        category="motor",
+        claimed_amount=43500.0,
+        estimated_repair_amount=45000.0,
+        incident_date="2026-10-12",
+        submission_date="2026-10-15",
+    )
+    assert res_low["risk_score"] == 0
+    assert res_low["risk_level"] == "Low"
+    assert res_low["assessment_complete"] is True
+    assert "governance_disclaimer" in res_low
 
-    # Test extreme outlier claim (huge amount, extreme ratio, multiple high severity discrepancies)
-    extreme_outlier = {
-        "claim_amount": 950000.0,
-        "estimated_damage_amount": 200000.0, # 4.75x ratio
-        "incident_date": "2025-01-01", # huge submission lag
-        "category": "motor",
-        "third_party_involved": True,
-        "documents": [1],
-        "missing_documents": ["fir", "rc", "repair_invoice"],
-        "inconsistencies": [1, 2, 3, 4],
-        "high_severity_findings": [1, 2]
-    }
-    res_outlier = detector.predict(extreme_outlier)
-    assert res_outlier["anomaly_score"] > res_normal["anomaly_score"]
+    res_high = RiskService.evaluate_risk(
+        findings=[
+            {"finding_type": "date_mismatch", "field": "accident_date", "status": "inconsistent", "severity": "medium", "explanation": "Date mismatch"},
+            {"finding_type": "location_mismatch", "field": "accident_location", "status": "inconsistent", "severity": "medium", "explanation": "Location mismatch"},
+            {"finding_type": "time_mismatch", "field": "accident_time", "status": "inconsistent", "severity": "medium", "explanation": "Time mismatch"},
+            {"finding_type": "third_party_mismatch", "field": "third_party_involved", "status": "inconsistent", "severity": "medium", "explanation": "Third-party mismatch"},
+        ],
+        missing_documents=["fir", "photo"],
+        category="motor",
+        claimed_amount=250000.0,
+        estimated_repair_amount=45000.0,
+        incident_date="2026-10-20",
+        submission_date="2026-12-01",
+    )
+    assert res_high["risk_score"] == 85
+    assert res_high["risk_level"] == "High"
+    assert res_high["amount_ratio"] == 5.56
 
 # 11. Risk score calculation
 def test_11_risk_score_calculation():
     findings = [
-        {"finding_type": "reg_mismatch", "severity": "high", "field": "vehicle_registration", "explanation": "Plate mismatch"}
+        {"finding_type": "reg_mismatch", "severity": "high", "field": "vehicle_registration", "status": "inconsistent", "explanation": "Plate mismatch"}
     ]
-    missing_docs = ["rc"]
+    missing_docs = ["fir"]
     is_dup = True
-    ml_anomaly = {"is_anomaly": True, "contributing_features": []}
 
     score, cat, factors, expl = RiskService.calculate_risk_score(
         findings=findings,
         missing_documents=missing_docs,
         is_duplicate_invoice=is_dup,
-        ml_anomaly_result=ml_anomaly
+        claimed_amount=80000.0,
+        estimated_repair_amount=45000.0,
+        incident_date="2026-10-12",
+        submission_date="2026-10-27",
     )
-    # 20 (reg_mismatch) + 8 (missing rc) + 20 (duplicate invoice) + 10 (ml outlier) = 58
-    assert score >= 50.0
-    assert cat in ["medium", "high"]
+    # 15 (ratio) + 10 (fir) + 5 (15d delay) + 5 (reg) = 35
+    assert score == 35.0
+    assert cat == "medium"
     assert len(factors) == 4
     assert "investigation-priority" in expl.lower() or "score" in expl.lower()
 
@@ -279,7 +278,7 @@ def test_13_investigation_report_generation():
         factor_breakdown=[],
         complexity_level="low",
         complexity_reasons=["Standard fast track exposure"],
-        anomaly_results={}
+        risk_details={"risk_level": "Low", "assessment_complete": True, "category_breakdown": {}}
     )
     assert rep["recommended_action"] == "routine_review"
     assert "executive_summary" in rep

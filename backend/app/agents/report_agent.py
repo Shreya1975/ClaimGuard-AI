@@ -9,16 +9,17 @@ from app.models.audit_log import AuditLog
 from app.services.report_service import report_service
 from app.utils.logger import logger
 
+
 class InvestigationReportAgent:
     """
-    Agent 5: Investigation Report Agent.
-    Synthesizes outputs from all 4 upstream agents into an authoritative,
+    Agent 5: Investigation Reporting Agent.
+    Synthesizes outputs from all 4 upstream agents into an explainable,
     evidence-backed investigation report with actionable recommendations.
     Strictly prevents automated claim rejection or binding decisions.
     """
     def __init__(self, db: Session):
         self.db = db
-        self.agent_name = "Investigation Report Agent"
+        self.agent_name = "Investigation Reporting Agent"
 
     def run(
         self,
@@ -31,7 +32,8 @@ class InvestigationReportAgent:
         factor_breakdown: List[Dict[str, Any]],
         complexity_level: str = "low",
         complexity_reasons: Optional[List[str]] = None,
-        anomaly_results: Optional[Dict[str, Any]] = None
+        risk_details: Optional[Dict[str, Any]] = None,
+        extracted_by_doc: Optional[Dict[str, Dict[str, Any]]] = None,
     ) -> Dict[str, Any]:
         start_time = time.time()
         logger.info(f"[{self.agent_name}] Generating investigation dossier for Claim ID: {claim_id}")
@@ -41,7 +43,7 @@ class InvestigationReportAgent:
             return {"status": "error", "message": "Claim not found"}
 
         complexity_reasons = complexity_reasons or []
-        anomaly_results = anomaly_results or {}
+        risk_details = risk_details or {}
 
         report_data = report_service.generate_investigation_report(
             claim_number=claim.claim_number,
@@ -56,7 +58,8 @@ class InvestigationReportAgent:
             factor_breakdown=factor_breakdown,
             complexity_level=complexity_level,
             complexity_reasons=complexity_reasons,
-            anomaly_results=anomaly_results
+            risk_details=risk_details,
+            extracted_by_doc=extracted_by_doc,
         )
 
         # Update or create InvestigationReport record
@@ -69,7 +72,7 @@ class InvestigationReportAgent:
             existing_rep.recommended_action = report_data["recommended_action"]
             existing_rep.complexity_level = complexity_level
             existing_rep.complexity_reasons = complexity_reasons
-            existing_rep.anomaly_results = anomaly_results
+            existing_rep.anomaly_results = report_data["anomaly_results"]
             existing_rep.missing_documents = report_data["missing_documents"]
             existing_rep.key_findings_summary = report_data["key_findings_summary"]
         else:
@@ -82,17 +85,14 @@ class InvestigationReportAgent:
                 recommended_action=report_data["recommended_action"],
                 complexity_level=complexity_level,
                 complexity_reasons=complexity_reasons,
-                anomaly_results=anomaly_results,
+                anomaly_results=report_data["anomaly_results"],
                 missing_documents=report_data["missing_documents"],
-                key_findings_summary=report_data["key_findings_summary"]
+                key_findings_summary=report_data["key_findings_summary"],
             )
             self.db.add(new_rep)
 
-        # Update claim status
-        if risk_category in ["medium", "high"] or missing_documents:
-            claim.status = "review_required"
-        else:
-            claim.status = "review_required" # Always route to human officer queue
+        # Always route to human officer review queue per HITL governance
+        claim.status = "review_required"
 
         duration_ms = int((time.time() - start_time) * 1000)
         agent_run = AgentRun(
@@ -100,7 +100,7 @@ class InvestigationReportAgent:
             agent_name=self.agent_name,
             status="completed",
             execution_time_ms=duration_ms,
-            logs=[{"step": "report_synthesized", "recommendation": report_data["recommended_action"]}]
+            logs=[{"step": "report_synthesized", "recommendation": report_data["recommended_action"]}],
         )
         self.db.add(agent_run)
 
@@ -111,8 +111,9 @@ class InvestigationReportAgent:
             details={
                 "recommended_action": report_data["recommended_action"],
                 "risk_category": risk_category,
-                "complexity_level": complexity_level
-            }
+                "risk_score": risk_score,
+                "complexity_level": complexity_level,
+            },
         )
         self.db.add(audit)
         self.db.commit()
@@ -120,5 +121,5 @@ class InvestigationReportAgent:
         logger.info(f"[{self.agent_name}] Dossier generated in {duration_ms}ms. Next Action: {report_data['recommended_action']}.")
         return {
             "status": "success",
-            "report": report_data
+            "report": report_data,
         }

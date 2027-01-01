@@ -11,6 +11,7 @@ from app.models.audit_log import AuditLog
 from app.models.user import User
 from app.schemas.document import DocumentResponse
 from app.core.config import settings
+from app.insurance.document_config import normalize_document_type
 from app.utils.file_utils import validate_file_extension, generate_safe_filepath
 from app.api.deps import get_current_user
 
@@ -67,9 +68,10 @@ async def upload_claim_documents(
                 detail=f"File '{file.filename}' exceeds maximum allowed size of {settings.MAX_FILE_SIZE_MB}MB."
             )
 
+        normalized_doc_type = normalize_document_type(document_type, claim.category)
         doc = Document(
             claim_id=claim_id,
-            document_type=document_type or "other",
+            document_type=normalized_doc_type,
             original_filename=file.filename,
             stored_filename=safe_name,
             file_path=full_path,

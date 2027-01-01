@@ -53,7 +53,7 @@ export const ClaimsList: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">Insurance Claims Directory</h1>
-          <p className="text-xs text-slate-500 mt-0.5">Comprehensive FNOL audit, ML anomaly triage, and risk assessment roster.</p>
+          <p className="text-xs text-slate-500 mt-0.5">Comprehensive FNOL audit, evidence verification, and risk assessment roster.</p>
         </div>
         <Link
           to="/submit"
@@ -127,7 +127,7 @@ export const ClaimsList: React.FC = () => {
                 <th className="py-3 px-4">Incident Date</th>
                 <th className="py-3 px-4">Claim Amount</th>
                 <th className="py-3 px-4">Complexity</th>
-                <th className="py-3 px-4">ML Outlier</th>
+                <th className="py-3 px-4">Risk Tier</th>
                 <th className="py-3 px-4">Risk Score</th>
                 <th className="py-3 px-4">Status</th>
                 <th className="py-3 px-4 text-right">Action</th>
@@ -195,14 +195,20 @@ export const ClaimsList: React.FC = () => {
                       </span>
                     </td>
 
-                    {/* ML Anomaly Flag */}
+                    {/* Risk Tier Badge */}
                     <td className="py-3 px-4">
-                      {claim.ml_is_anomaly ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
-                          <Zap className="w-3 h-3 text-amber-600" /> Outlier
+                      {claim.risk_category ? (
+                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border ${
+                          claim.risk_category === 'high'
+                            ? 'bg-rose-100 text-rose-800 border-rose-200'
+                            : claim.risk_category === 'medium'
+                            ? 'bg-amber-100 text-amber-800 border-amber-200'
+                            : 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                        }`}>
+                          {claim.risk_level || claim.risk_category}
                         </span>
                       ) : (
-                        <span className="text-[11px] text-slate-400">Normal</span>
+                        <span className="text-[11px] text-slate-400">Pending</span>
                       )}
                     </td>
 

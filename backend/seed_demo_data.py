@@ -11,7 +11,6 @@ from app.models import User, Claim, Document
 from app.core.security import get_password_hash
 from app.workflows.graph import execute_claim_investigation
 from app.main import seed_default_users
-from app.ml.anomaly_detector import claim_anomaly_detector
 
 SAMPLE_DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "sample_data")
 UPLOAD_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "uploads")
@@ -26,10 +25,6 @@ def seed_database(reset: bool = True):
     
     Base.metadata.create_all(bind=engine)
     seed_default_users()
-
-    # Train Isolation Forest ML model on calibrated baseline
-    print("Training / verifying Isolation Forest ML anomaly model...")
-    claim_anomaly_detector.train_and_save(n_samples=400)
 
     db = SessionLocal()
     try:
@@ -216,7 +211,7 @@ def seed_database(reset: bool = True):
             )
             print(f"Investigation complete for {c_data['claim_number']}.")
 
-        print("Demonstration claims successfully seeded with complete multi-agent investigation dossiers, complexity classifications, and ML anomaly analyses!")
+        print("Demonstration claims successfully seeded with complete multi-agent investigation dossiers, complexity classifications, and explainable risk assessments!")
     finally:
         db.close()
 

@@ -379,10 +379,12 @@ export const CustomerClaimDetails: React.FC = () => {
                 <option value="other">Document Type: Other / General</option>
                 <option value="repair_invoice">Repair Invoice / Bill</option>
                 <option value="repair_estimate">Workshop Repair Estimate</option>
-                <option value="rc_book">Registration Certificate (RC)</option>
+                <option value="rc">Registration Certificate (RC)</option>
                 <option value="driving_license">Driver's License</option>
-                <option value="incident_photos">Incident Photographs</option>
-                <option value="fir_report">Police FIR / Accident Report</option>
+                <option value="photo">Incident Photographs</option>
+                <option value="fir">Police FIR / Accident Report</option>
+                <option value="incident_report">Incident Report</option>
+                <option value="ownership_proof">Property Ownership Proof</option>
               </select>
 
               <label className="w-full py-2.5 px-4 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs flex items-center justify-center gap-2 cursor-pointer transition-colors border border-slate-200">

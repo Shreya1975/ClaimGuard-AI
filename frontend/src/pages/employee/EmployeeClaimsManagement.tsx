@@ -191,7 +191,7 @@ export const EmployeeClaimsManagement: React.FC = () => {
                   <th className="px-6 py-3.5">Incident Date</th>
                   <th className="px-6 py-3.5">Amount</th>
                   <th className="px-6 py-3.5">Complexity</th>
-                  <th className="px-6 py-3.5">ML Anomaly</th>
+                  <th className="px-6 py-3.5">Risk Tier</th>
                   <th className="px-6 py-3.5">Risk Score</th>
                   <th className="px-6 py-3.5">Status</th>
                   <th className="px-6 py-3.5 text-right">Actions</th>
@@ -223,12 +223,18 @@ export const EmployeeClaimsManagement: React.FC = () => {
                       {getComplexityBadge(c.complexity_level)}
                     </td>
                     <td className="px-6 py-4">
-                      {c.ml_is_anomaly ? (
-                        <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-rose-100 text-rose-800 border border-rose-200">
-                          Outlier Flag
+                      {c.risk_category ? (
+                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase border ${
+                          c.risk_category === 'high'
+                            ? 'bg-rose-100 text-rose-800 border-rose-200'
+                            : c.risk_category === 'medium'
+                            ? 'bg-amber-100 text-amber-800 border-amber-200'
+                            : 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                        }`}>
+                          {c.risk_level || c.risk_category}
                         </span>
                       ) : (
-                        <span className="text-slate-400 text-[11px]">Normal</span>
+                        <span className="text-slate-400 text-[11px]">Pending</span>
                       )}
                     </td>
                     <td className="px-6 py-4">
@@ -236,9 +242,9 @@ export const EmployeeClaimsManagement: React.FC = () => {
                         <div className="flex items-center gap-2">
                           <div
                             className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-xs ${
-                              c.risk_score >= 60
+                              c.risk_category === 'high'
                                 ? 'bg-rose-100 text-rose-700'
-                                : c.risk_score >= 30
+                                : c.risk_category === 'medium'
                                 ? 'bg-amber-100 text-amber-700'
                                 : 'bg-emerald-100 text-emerald-700'
                             }`}

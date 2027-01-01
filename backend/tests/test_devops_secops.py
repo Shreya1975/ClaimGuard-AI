@@ -102,9 +102,9 @@ def test_05_secops_customer_internal_investigation_restricted(db_session, test_c
         claims.get_claim_complexity(claim_id=1, db=db_session, current_user=test_customer)
     assert exc_comp.value.status_code == 403
 
-    with pytest.raises(HTTPException) as exc_anom:
-        claims.get_claim_anomaly_analysis(claim_id=1, db=db_session, current_user=test_customer)
-    assert exc_anom.value.status_code == 403
+    with pytest.raises(HTTPException) as exc_risk:
+        investigation.get_risk_assessment(claim_id=1, db=db_session, current_user=test_customer)
+    assert exc_risk.value.status_code == 403
 
 def test_06_secops_document_access_isolation(db_session, test_customer, test_officer):
     """SecOps: Verifies that customers cannot inspect or delete documents belonging to another user's claim."""

@@ -162,18 +162,47 @@ export const RiskAssessmentView: React.FC = () => {
           {/* Threshold Bands */}
           <div className="grid grid-cols-3 gap-3 pt-2 text-xs">
             <div className={`p-2.5 rounded-lg border ${category === 'low' ? 'bg-emerald-50/70 border-emerald-300 ring-1 ring-emerald-300' : 'bg-slate-50 border-slate-200'}`}>
-              <div className="font-bold text-emerald-700">0 – 29 Low Risk</div>
-              <p className="text-[11px] text-slate-500 mt-0.5">Routine processing approved</p>
+              <div className="font-bold text-emerald-700">0 – 30 Low Risk</div>
+              <p className="text-[11px] text-slate-500 mt-0.5">Routine claim review</p>
             </div>
             <div className={`p-2.5 rounded-lg border ${category === 'medium' ? 'bg-amber-50/70 border-amber-300 ring-1 ring-amber-300' : 'bg-slate-50 border-slate-200'}`}>
-              <div className="font-bold text-amber-700">30 – 59 Medium Risk</div>
-              <p className="text-[11px] text-slate-500 mt-0.5">Secondary verification needed</p>
+              <div className="font-bold text-amber-700">31 – 60 Medium Risk</div>
+              <p className="text-[11px] text-slate-500 mt-0.5">Additional verification required</p>
             </div>
             <div className={`p-2.5 rounded-lg border ${category === 'high' ? 'bg-rose-50/70 border-rose-300 ring-1 ring-rose-300' : 'bg-slate-50 border-slate-200'}`}>
-              <div className="font-bold text-rose-700">60 – 100 High Risk</div>
-              <p className="text-[11px] text-slate-500 mt-0.5">Manual audit & escalation</p>
+              <div className="font-bold text-rose-700">61 – 100 High Risk</div>
+              <p className="text-[11px] text-slate-500 mt-0.5">Refer to SIU for detailed investigation</p>
             </div>
           </div>
+
+          {riskAssessment && (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 text-xs">
+              <div className="p-2 rounded-lg bg-slate-50 border border-slate-200">
+                <div className="text-[10px] text-slate-400 uppercase">Amount Ratio</div>
+                <div className="font-mono font-bold text-slate-900">
+                  {riskAssessment.amount_ratio != null ? `${riskAssessment.amount_ratio.toFixed(2)}x` : 'N/A'}
+                </div>
+              </div>
+              <div className="p-2 rounded-lg bg-slate-50 border border-slate-200">
+                <div className="text-[10px] text-slate-400 uppercase">Submission Delay</div>
+                <div className="font-mono font-bold text-slate-900">
+                  {riskAssessment.submission_delay_days != null ? `${riskAssessment.submission_delay_days} days` : 'N/A'}
+                </div>
+              </div>
+              <div className="p-2 rounded-lg bg-slate-50 border border-slate-200">
+                <div className="text-[10px] text-slate-400 uppercase">Completeness</div>
+                <div className={`font-bold ${riskAssessment.assessment_complete ? 'text-emerald-700' : 'text-amber-700'}`}>
+                  {riskAssessment.assessment_complete ? 'Complete' : 'Incomplete'}
+                </div>
+              </div>
+              <div className="p-2 rounded-lg bg-slate-50 border border-slate-200">
+                <div className="text-[10px] text-slate-400 uppercase">Human Review</div>
+                <div className={`font-bold ${riskAssessment.human_review_required ? 'text-rose-700' : 'text-emerald-700'}`}>
+                  {riskAssessment.human_review_required ? 'Required' : 'Routine'}
+                </div>
+              </div>
+            </div>
+          )}
 
           <div className="flex items-start gap-2 p-3 bg-blue-50/60 rounded-lg border border-blue-200/60 text-[11px] text-blue-900">
             <Info className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
@@ -199,24 +228,31 @@ export const RiskAssessmentView: React.FC = () => {
         </div>
 
         {!riskAssessment?.factor_breakdown?.length ? (
-          <div className="py-8 text-center text-slate-400 text-xs">
-            <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto mb-2" />
-            No negative risk penalties applied. Perfect consistency score.
-          </div>
+          riskAssessment && (!riskAssessment.assessment_complete || riskAssessment.human_review_required) ? (
+            <div className="py-6 text-center text-amber-700 text-xs">
+              <AlertTriangle className="w-8 h-8 text-amber-500 mx-auto mb-2" />
+              Manual verification required due to incomplete evidence or unresolved review flags.
+            </div>
+          ) : (
+            <div className="py-8 text-center text-slate-400 text-xs">
+              <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto mb-2" />
+              No weighted risk points applied across verified documentary checks.
+            </div>
+          )
         ) : (
           <div className="divide-y divide-slate-100">
             {riskAssessment.factor_breakdown.map((fac, idx) => (
               <div key={idx} className="py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs">
                 <div className="space-y-1 max-w-2xl">
                   <div className="flex items-center gap-2">
-                    <span className="font-semibold text-slate-800">{fac.rule}</span>
+                    <span className="font-semibold text-slate-800">{fac.factor || fac.rule}</span>
                     <span className={`inline-flex px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
-                      fac.severity === 'high' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'
+                      fac.severity.toLowerCase() === 'high' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'
                     }`}>
                       {fac.severity}
                     </span>
                   </div>
-                  <p className="text-slate-600 leading-normal">{fac.reason}</p>
+                  <p className="text-slate-600 leading-normal">{fac.explanation || fac.reason}</p>
                 </div>
 
                 <div className="shrink-0 flex items-center gap-2">

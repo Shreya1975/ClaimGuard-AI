@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.models.claim import Claim
 from app.models.document import Document
+from app.models.extracted_field import ExtractedField
 from app.models.agent_finding import AgentFinding
 from app.models.agent_run import AgentRun
 from app.models.audit_log import AuditLog

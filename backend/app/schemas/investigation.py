@@ -69,8 +69,10 @@ class InvestigationStatusResponse(BaseModel):
     findings: List[AgentFindingResponse]
     risk_score: Optional[float] = None
     risk_category: Optional[str] = None
+    risk_level: Optional[str] = None
+    assessment_complete: Optional[bool] = None
+    human_review_required: Optional[bool] = None
     complexity_level: Optional[str] = "low"
-    ml_is_anomaly: Optional[bool] = False
     report: Optional[InvestigationReportResponse] = None
 
 class EvidenceLineageNode(BaseModel):
@@ -80,5 +82,5 @@ class EvidenceLineageNode(BaseModel):
     documents: List[Dict[str, Any]]
     extracted_evidence: List[Dict[str, Any]]
     verification_findings: List[Dict[str, Any]]
-    risk_and_anomaly: Dict[str, Any]
+    risk_and_evidence: Dict[str, Any]
     human_decisions: List[Dict[str, Any]]

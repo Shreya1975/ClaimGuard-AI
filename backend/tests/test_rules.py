@@ -53,12 +53,21 @@ def test_property_address_mismatch():
 
 def test_risk_score_calculation_and_normalization():
     findings = [
-        {"finding_type": "reg_mismatch", "severity": "high", "field": "reg", "explanation": "Reg mismatch", "evidence_docs": []},
-        {"finding_type": "date_mismatch", "severity": "medium", "field": "date", "explanation": "Date mismatch", "evidence_docs": []}
+        {"finding_type": "reg_mismatch", "severity": "high", "field": "vehicle_registration", "status": "inconsistent", "explanation": "Reg mismatch", "evidence_docs": []},
+        {"finding_type": "date_mismatch", "severity": "medium", "field": "accident_date", "status": "inconsistent", "explanation": "Date mismatch", "evidence_docs": []}
     ]
     missing = ["fir"]
-    score, category, factors, explanation = risk_service.calculate_risk_score(findings, missing, is_duplicate_invoice=True)
-    assert score > 50.0
-    assert category in ["medium", "high"]
-    assert len(factors) == 4
+    score, category, factors, explanation = risk_service.calculate_risk_score(
+        findings,
+        missing,
+        is_duplicate_invoice=True,
+        claimed_amount=80000.0,
+        estimated_repair_amount=45000.0,
+        incident_date="2026-10-12",
+        submission_date="2026-10-27",
+    )
+    # 15 (ratio 1.78) + 10 (date) + 10 (fir) + 5 (15d delay) + 5 (reg) = 45
+    assert score == 45.0
+    assert category == "medium"
+    assert len(factors) == 5
     assert 0 <= score <= 100

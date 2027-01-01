@@ -40,9 +40,9 @@ def get_dashboard_statistics(
 
     # Risk distribution chart data
     risk_distribution = [
-        {"name": "Low Risk (0-29)", "value": low_risk, "color": "#10B981"},
-        {"name": "Medium Risk (30-59)", "value": medium_risk, "color": "#F59E0B"},
-        {"name": "High Risk (60-100)", "value": high_risk, "color": "#EF4444"}
+        {"name": "Low Risk (0-30)", "value": low_risk, "color": "#10B981"},
+        {"name": "Medium Risk (31-60)", "value": medium_risk, "color": "#F59E0B"},
+        {"name": "High Risk (61-100)", "value": high_risk, "color": "#EF4444"}
     ]
 
     # Category distribution chart

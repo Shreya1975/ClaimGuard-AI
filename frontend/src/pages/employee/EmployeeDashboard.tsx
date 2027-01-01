@@ -76,7 +76,7 @@ export const EmployeeDashboard: React.FC = () => {
 
   // Filter priority queue
   const filteredClaims = claims.filter((c) => {
-    if (filter === 'high_risk') return c.risk_category === 'high' || (c.risk_score && c.risk_score >= 60);
+    if (filter === 'high_risk') return c.risk_category === 'high';
     if (filter === 'review_required') return c.status === 'review_required' || c.status === 'escalated';
     if (filter === 'motor') return c.category === 'motor';
     if (filter === 'property') return c.category === 'property';
@@ -119,7 +119,7 @@ export const EmployeeDashboard: React.FC = () => {
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">Claims Investigation Overview</h1>
           <p className="text-sm text-slate-500 mt-1">
-            Real-time multi-agent verification, hybrid anomaly detection, and human adjudication workbench.
+            Real-time multi-agent verification, evidence-based risk scoring, and human adjudication workbench.
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -324,7 +324,7 @@ export const EmployeeDashboard: React.FC = () => {
                 <th className="px-6 py-3.5">Category</th>
                 <th className="px-6 py-3.5">Claim Amount</th>
                 <th className="px-6 py-3.5">Complexity</th>
-                <th className="px-6 py-3.5">Anomaly</th>
+                <th className="px-6 py-3.5">Risk Tier</th>
                 <th className="px-6 py-3.5">Risk Score</th>
                 <th className="px-6 py-3.5">Status</th>
                 <th className="px-6 py-3.5 text-right">Action</th>
@@ -353,12 +353,18 @@ export const EmployeeDashboard: React.FC = () => {
                     {getComplexityBadge(c.complexity_level)}
                   </td>
                   <td className="px-6 py-4">
-                    {c.ml_is_anomaly ? (
-                      <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-rose-100 text-rose-800 border border-rose-200">
-                        Outlier
+                    {c.risk_category ? (
+                      <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase border ${
+                        c.risk_category === 'high'
+                          ? 'bg-rose-100 text-rose-800 border-rose-200'
+                          : c.risk_category === 'medium'
+                          ? 'bg-amber-100 text-amber-800 border-amber-200'
+                          : 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                      }`}>
+                        {c.risk_level || c.risk_category}
                       </span>
                     ) : (
-                      <span className="text-slate-400 text-[11px]">Normal</span>
+                      <span className="text-slate-400 text-[11px]">Pending</span>
                     )}
                   </td>
                   <td className="px-6 py-4">
@@ -366,9 +372,9 @@ export const EmployeeDashboard: React.FC = () => {
                       <div className="flex items-center gap-2">
                         <div
                           className={`w-7 h-7 rounded-full flex items-center justify-center font-bold text-xs ${
-                            c.risk_score >= 60
+                            c.risk_category === 'high'
                               ? 'bg-rose-100 text-rose-700'
-                              : c.risk_score >= 30
+                              : c.risk_category === 'medium'
                               ? 'bg-amber-100 text-amber-700'
                               : 'bg-emerald-100 text-emerald-700'
                           }`}

@@ -133,7 +133,7 @@ export const EmployeeLayout: React.FC = () => {
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> 3. Cross-Doc Consistency
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> 4. Hybrid ML Anomaly
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> 4. Explainable Risk
                 </div>
                 <div className="flex items-center gap-1.5">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> 5. Investigation Report

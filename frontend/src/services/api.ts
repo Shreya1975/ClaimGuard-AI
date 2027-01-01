@@ -9,7 +9,6 @@ import {
   RiskAssessment, 
   InvestigationReport, 
   ClaimComplexity,
-  AnomalyAnalysis,
   EvidenceLineageNode,
   DashboardStats, 
   CustomerDashboardStats,
@@ -97,10 +96,6 @@ export const claimsService = {
   },
   getComplexity: async (id: number | string): Promise<ClaimComplexity> => {
     const res = await api.get(`/claims/${id}/complexity`);
-    return res.data;
-  },
-  getAnomalyAnalysis: async (id: number | string): Promise<AnomalyAnalysis> => {
-    const res = await api.get(`/claims/${id}/anomaly`);
     return res.data;
   },
   getEvidenceLineage: async (id: number | string): Promise<EvidenceLineageNode> => {

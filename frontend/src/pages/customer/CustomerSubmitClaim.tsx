@@ -35,30 +35,29 @@ export const CustomerSubmitClaim: React.FC = () => {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [submissionResult, setSubmissionResult] = useState<FNOLResponse | null>(null);
 
-  // Form Data State
-  const [category, setCategory] = useState<'motor' | 'property'>('motor');
-  const [customerName, setCustomerName] = useState(user?.full_name || 'Rajesh Kumar');
-  const [contactEmail, setContactEmail] = useState(user?.email || 'customer@claimguard.ai');
-  const [contactPhone, setContactPhone] = useState('+91 98201 44552');
-  const [policyNumber, setPolicyNumber] = useState('POL-MOT-2026-9011');
-  
-  // Incident Telemetry
-  const [incidentDate, setIncidentDate] = useState('2026-10-12');
-  const [incidentTime, setIncidentTime] = useState('14:30');
-  const [incidentLocation, setIncidentLocation] = useState('Western Express Highway, Andheri Flyover, Mumbai');
-  const [incidentDescription, setIncidentDescription] = useState('Vehicle collision on Western Express Highway while turning left during moderate afternoon traffic.');
-  
-  // Financial & Third Party
-  const [estimatedDamage, setEstimatedDamage] = useState<number | ''>(45000);
-  const [claimAmount, setClaimAmount] = useState<number | ''>(43500);
-  const [thirdPartyInvolved, setThirdPartyInvolved] = useState<boolean>(false);
-  const [thirdPartyDetails, setThirdPartyDetails] = useState('');
-  
-  // Vehicle / Property specifics
-  const [vehicleReg, setVehicleReg] = useState('MH02CB4510');
-  const [vehicleModel, setVehicleModel] = useState('Maruti Suzuki Swift');
-  const [propertyAddress, setPropertyAddress] = useState('Flat 402, Sea Green Apts, Worli, Mumbai');
-  
+// Form Data State
+const [category, setCategory] = useState<'motor' | 'property'>('motor');
+const [customerName, setCustomerName] = useState('');
+const [contactEmail, setContactEmail] = useState('');
+const [contactPhone, setContactPhone] = useState('');
+const [policyNumber, setPolicyNumber] = useState('');
+
+// Incident Telemetry
+const [incidentDate, setIncidentDate] = useState('');
+const [incidentTime, setIncidentTime] = useState('');
+const [incidentLocation, setIncidentLocation] = useState('');
+const [incidentDescription, setIncidentDescription] = useState('');
+
+// Financial & Third Party
+const [estimatedDamage, setEstimatedDamage] = useState<number | ''>('');
+const [claimAmount, setClaimAmount] = useState<number | ''>('');
+const [thirdPartyInvolved, setThirdPartyInvolved] = useState<boolean>(false);
+const [thirdPartyDetails, setThirdPartyDetails] = useState('');
+
+// Vehicle / Property specifics
+const [vehicleReg, setVehicleReg] = useState('');
+const [vehicleModel, setVehicleModel] = useState('');
+const [propertyAddress, setPropertyAddress] = useState('');
   // Document Uploads
   const [uploadedFiles, setUploadedFiles] = useState<Array<{ file: File; type: string }>>([]);
   const [currentDocType, setCurrentDocType] = useState<string>('other');
@@ -105,20 +104,20 @@ export const CustomerSubmitClaim: React.FC = () => {
   const getRequiredDocs = () => {
     if (category === 'motor') {
       return [
-        { type: 'rc_book', label: 'Vehicle Registration Certificate (RC)' },
-        { type: 'driving_license', label: 'Driver\'s License of Insured' },
+        { type: 'rc', label: 'Vehicle Registration Certificate (RC)' },
+        { type: 'driving_license', label: 'Driver\'s License of Insured (Optional)' },
         { type: 'repair_estimate', label: 'Authorized Workshop Repair Estimate' },
         { type: 'repair_invoice', label: 'Final Repair Invoice / Bill' },
-        { type: 'incident_photos', label: 'Accident Scene & Vehicle Damage Photos' },
-        { type: 'fir_report', label: 'Police FIR (Required if Third-Party involved)' }
+        { type: 'photo', label: 'Accident Scene & Vehicle Damage Photos' },
+        { type: 'fir', label: 'Police FIR (Required if Applicable)' }
       ];
     } else {
       return [
-        { type: 'ownership_deed', label: 'Property Title Deed / Lease Agreement' },
-        { type: 'damage_assessment', label: 'Contractor Damage Assessment & Estimate' },
+        { type: 'ownership_proof', label: 'Property Title Deed / Lease Agreement' },
+        { type: 'repair_estimate', label: 'Contractor Damage Assessment & Estimate' },
         { type: 'repair_invoice', label: 'Repair & Remediation Invoices' },
-        { type: 'fire_report', label: 'Fire Service Incident Report' },
-        { type: 'incident_photos', label: 'Structural & Inventory Damage Photos' }
+        { type: 'incident_report', label: 'Fire / Police Incident Report' },
+        { type: 'photo', label: 'Structural & Inventory Damage Photos' }
       ];
     }
   };

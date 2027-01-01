@@ -39,7 +39,6 @@ import {
   RiskAssessment, 
   InvestigationReport, 
   AgentRun,
-  AnomalyAnalysis,
   ClaimComplexity 
 } from '../../types';
 
@@ -54,7 +53,6 @@ export const EmployeeInvestigation: React.FC = () => {
   const [runs, setRuns] = useState<AgentRun[]>([]);
   const [riskAssessment, setRiskAssessment] = useState<RiskAssessment | null>(null);
   const [report, setReport] = useState<InvestigationReport | null>(null);
-  const [anomalyAnalysis, setAnomalyAnalysis] = useState<AnomalyAnalysis | null>(null);
   const [complexity, setComplexity] = useState<ClaimComplexity | null>(null);
 
   const [loading, setLoading] = useState(false);
@@ -85,10 +83,9 @@ export const EmployeeInvestigation: React.FC = () => {
     try {
       setLoading(true);
       setWorkflowSuccessMsg('');
-      const [claimData, statusData, anomData, compData] = await Promise.all([
+      const [claimData, statusData, compData] = await Promise.all([
         claimsService.getById(id),
         investigationService.getStatus(id).catch(() => ({ agent_runs: [], findings: [], risk_score: null, report: null })),
-        claimsService.getAnomalyAnalysis(id).catch(() => null),
         claimsService.getComplexity(id).catch(() => null)
       ]);
 
@@ -96,7 +93,6 @@ export const EmployeeInvestigation: React.FC = () => {
       setFindings(statusData.findings || []);
       setRuns(statusData.agent_runs || []);
       setReport(statusData.report || null);
-      setAnomalyAnalysis(anomData);
       setComplexity(compData);
 
       if (statusData.risk_score !== null && statusData.risk_score !== undefined) {
@@ -154,11 +150,11 @@ export const EmployeeInvestigation: React.FC = () => {
   };
 
   const AGENTS = [
-    { key: 'document_extraction_agent', name: '1. Document Extraction Agent', role: 'PyMuPDF & Tesseract OCR entity parser' },
-    { key: 'policy_verification_agent', name: '2. Policy Coverage Agent', role: 'Validity & exclusions RAG verification' },
-    { key: 'cross_doc_consistency_agent', name: '3. Cross-Document Consistency Agent', role: 'Deterministic contradiction engine' },
-    { key: 'anomaly_fraud_agent', name: '4. Anomaly & Fraud Detection Agent', role: 'Hybrid rules & Isolation Forest ML' },
-    { key: 'investigation_reporting_agent', name: '5. Investigation Reporting Agent', role: 'Synthesizes explainable dossier' }
+    { key: 'document extraction', name: '1. Document Extraction Agent', role: 'PyMuPDF & Tesseract OCR entity parser' },
+    { key: 'policy validation', name: '2. Policy Coverage Agent', role: 'Validity & exclusions RAG verification' },
+    { key: 'cross-document', name: '3. Cross-Document Consistency Agent', role: 'Deterministic contradiction engine' },
+    { key: 'risk assessment', name: '4. Explainable Risk Assessment Agent', role: 'Evidence-based weighted scoring (0-100)' },
+    { key: 'investigation report', name: '5. Investigation Reporting Agent', role: 'Synthesizes explainable dossier' }
   ];
 
   return (
@@ -173,7 +169,7 @@ export const EmployeeInvestigation: React.FC = () => {
             <h1 className="text-xl font-bold text-slate-900 tracking-tight">AI Multi-Agent Investigation Dossier</h1>
           </div>
           <p className="text-xs text-slate-500 mt-1">
-            Autonomous LangGraph pipeline: 5 cooperating agents, hybrid ML Isolation Forest, and RAG policy retrieval.
+            Autonomous LangGraph pipeline: 5 cooperating agents, evidence-based weighted risk scoring, and RAG policy retrieval.
           </p>
         </div>
 
@@ -309,79 +305,138 @@ export const EmployeeInvestigation: React.FC = () => {
             </div>
           </div>
 
-          {/* Anomaly Detection & Risk Score Row */}
+          {/* Evidence-Based Risk Analysis & Weighted Score Row */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {/* Hybrid Anomaly Detection Card */}
+            {/* Evidence-Based Risk Analysis Card */}
             <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm space-y-4">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <div className="flex items-center gap-2">
-                  <Activity className="w-4 h-4 text-purple-600" />
-                  <h2 className="text-sm font-bold text-slate-900">Hybrid Anomaly Detection Analysis</h2>
+                  <Activity className="w-4 h-4 text-brand-600" />
+                  <h2 className="text-sm font-bold text-slate-900">Evidence-Based Risk Analysis</h2>
                 </div>
-                {anomalyAnalysis?.ml_anomaly_detection?.is_anomaly ? (
-                  <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800 border border-rose-200 uppercase">
-                    Multivariate Outlier
+                {riskAssessment ? (
+                  <span
+                    className={`px-2.5 py-1 rounded-full text-xs font-bold uppercase border ${
+                      riskAssessment.assessment_complete
+                        ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                        : 'bg-amber-50 text-amber-800 border-amber-200'
+                    }`}
+                  >
+                    {riskAssessment.assessment_complete ? 'Assessment Complete' : 'Incomplete Assessment'}
                   </span>
-                ) : (
-                  <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 uppercase">
-                    Normal Baseline
-                  </span>
-                )}
+                ) : null}
               </div>
 
-              {anomalyAnalysis ? (
+              {riskAssessment ? (
                 <div className="space-y-4 text-xs">
-                  {/* Assessment Narrative */}
-                  <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 font-sans text-slate-700 leading-relaxed">
-                    <span className="font-bold text-slate-900 block mb-1">Synthesized Assessment:</span>
-                    {anomalyAnalysis.combined_assessment}
-                  </div>
-
-                  {/* ML Isolation Forest Metric Grid */}
+                  {/* Key Indicators Grid */}
                   <div className="grid grid-cols-2 gap-3 text-xs">
-                    <div className="p-3 rounded-lg bg-purple-50/50 border border-purple-100 font-mono">
-                      <span className="text-slate-400 text-[10px] block uppercase font-sans">Isolation Forest Score:</span>
-                      <span className="text-base font-bold text-purple-900 mt-0.5 block">
-                        {anomalyAnalysis.ml_anomaly_detection?.anomaly_score?.toFixed(4) || 'N/A'}
+                    <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 font-mono">
+                      <span className="text-slate-400 text-[10px] block uppercase font-sans">Financial Amount Ratio:</span>
+                      <span className="text-base font-bold text-slate-900 mt-0.5 block">
+                        {riskAssessment.amount_ratio !== null && riskAssessment.amount_ratio !== undefined
+                          ? `${riskAssessment.amount_ratio.toFixed(2)}x`
+                          : 'N/A'}
                       </span>
                       <span className="text-[10px] text-slate-500 font-sans">
-                        Outlier Likelihood (Threshold: &gt; 0.50)
+                        Claimed / Estimated Repair
                       </span>
                     </div>
 
-                    <div className="p-3 rounded-lg bg-purple-50/50 border border-purple-100 font-mono">
-                      <span className="text-slate-400 text-[10px] block uppercase font-sans">Historical Percentile:</span>
-                      <span className="text-base font-bold text-purple-900 mt-0.5 block">
-                        {anomalyAnalysis.ml_anomaly_detection?.risk_percentile || 50}th percentile
+                    <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 font-mono">
+                      <span className="text-slate-400 text-[10px] block uppercase font-sans">Submission Delay:</span>
+                      <span className="text-base font-bold text-slate-900 mt-0.5 block">
+                        {riskAssessment.submission_delay_days !== null && riskAssessment.submission_delay_days !== undefined
+                          ? `${riskAssessment.submission_delay_days} days`
+                          : 'N/A'}
                       </span>
                       <span className="text-[10px] text-slate-500 font-sans">
-                        Raw decision: {anomalyAnalysis.ml_anomaly_detection?.decision_score ?? 'N/A'} (threshold &lt; 0.0)
+                        Incident to Stored Submission Date
                       </span>
                     </div>
                   </div>
 
-                  {/* Feature Breakdown / Reasons */}
-                  {anomalyAnalysis.ml_anomaly_detection?.reasons && anomalyAnalysis.ml_anomaly_detection.reasons.length > 0 && (
-                    <div>
-                      <h4 className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">
-                        Feature-Level Outlier Drivers
-                      </h4>
-                      <ul className="space-y-1 text-slate-600 list-disc list-inside">
-                        {anomalyAnalysis.ml_anomaly_detection.reasons.map((r: string, i: number) => (
+                  {/* Category-wise Risk Contribution */}
+                  <div>
+                    <h4 className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">
+                      Category-Wise Risk Contribution
+                    </h4>
+                    <div className="space-y-2">
+                      {[
+                        { key: 'financial_inconsistencies', label: 'Financial Inconsistencies', max: 30 },
+                        { key: 'cross_document_contradictions', label: 'Cross-Document Contradictions', max: 30 },
+                        { key: 'missing_mandatory_documents', label: 'Missing Mandatory Documents', max: 20 },
+                        { key: 'submission_delay', label: 'Claim Submission Delay', max: 10 },
+                        { key: 'identity_inconsistencies', label: 'Identity Inconsistencies', max: 10 },
+                      ].map((cat) => {
+                        const pts = (riskAssessment.category_breakdown as any)?.[cat.key] ?? 0;
+                        const pct = Math.min(100, (pts / cat.max) * 100);
+                        return (
+                          <div key={cat.key} className="space-y-1">
+                            <div className="flex justify-between text-[11px]">
+                              <span className="font-medium text-slate-700">{cat.label}</span>
+                              <span className="font-mono font-bold text-slate-900">{pts} / {cat.max}</span>
+                            </div>
+                            <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                              <div
+                                className={`h-2 rounded-full transition-all ${
+                                  pct >= 75 ? 'bg-rose-500' : pct >= 40 ? 'bg-amber-500' : pct > 0 ? 'bg-blue-500' : 'bg-emerald-400'
+                                }`}
+                                style={{ width: `${pct}%` }}
+                              />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Incomplete Assessment Warnings */}
+                  {riskAssessment.incomplete_reasons && riskAssessment.incomplete_reasons.length > 0 && (
+                    <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 space-y-1">
+                      <span className="font-bold text-[11px] uppercase block">Manual Verification Needed</span>
+                      <ul className="list-disc list-inside text-[11px] space-y-0.5">
+                        {riskAssessment.incomplete_reasons.map((r, i) => (
                           <li key={i}>{r}</li>
                         ))}
                       </ul>
                     </div>
                   )}
 
-                  {/* Disclaimer */}
+                  {/* Missing Mandatory Documents */}
+                  {riskAssessment.missing_documents && riskAssessment.missing_documents.length > 0 && (
+                    <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
+                      <span className="font-bold text-[11px] text-slate-700 uppercase block mb-1">Missing Mandatory Evidence</span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {riskAssessment.missing_documents.map((doc, i) => (
+                          <span key={i} className="px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-[11px] font-semibold capitalize">
+                            {doc.replace(/_/g, ' ')}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Separate Policy Coverage Issues */}
+                  {riskAssessment.coverage_issues && riskAssessment.coverage_issues.length > 0 && (
+                    <div className="p-3 rounded-lg bg-blue-50 border border-blue-200 text-blue-900 space-y-1">
+                      <span className="font-bold text-[11px] uppercase block">Policy Coverage Eligibility Notes (Separate from Fraud Risk)</span>
+                      <ul className="list-disc list-inside text-[11px] space-y-0.5">
+                        {riskAssessment.coverage_issues.map((ci, i) => (
+                          <li key={i}>{ci.explanation}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {/* Governance Disclaimer */}
                   <p className="text-[10px] text-slate-400 italic pt-2 border-t border-slate-100">
-                    {anomalyAnalysis.limitations_disclaimer}
+                    {riskAssessment.governance_disclaimer}
                   </p>
                 </div>
               ) : (
                 <div className="py-6 text-center text-slate-400 text-xs">
-                  Run investigation to evaluate machine learning anomaly score.
+                  Run investigation to generate evidence-based risk analysis.
                 </div>
               )}
             </div>
@@ -403,7 +458,7 @@ export const EmployeeInvestigation: React.FC = () => {
                         : 'bg-emerald-100 text-emerald-800'
                     }`}
                   >
-                    {riskAssessment.risk_category} Risk Tier
+                    {riskAssessment.risk_level || riskAssessment.risk_category} Risk
                   </span>
                 ) : null}
               </div>
@@ -414,9 +469,9 @@ export const EmployeeInvestigation: React.FC = () => {
                   <div className="flex items-center gap-6 p-4 rounded-xl bg-slate-50 border border-slate-200">
                     <div
                       className={`w-20 h-20 rounded-2xl flex flex-col items-center justify-center font-extrabold text-2xl shrink-0 shadow-md ${
-                        riskAssessment.risk_score >= 60
+                        riskAssessment.risk_category === 'high'
                           ? 'bg-rose-600 text-white shadow-rose-500/20'
-                          : riskAssessment.risk_score >= 30
+                          : riskAssessment.risk_category === 'medium'
                           ? 'bg-amber-500 text-white shadow-amber-500/20'
                           : 'bg-emerald-600 text-white shadow-emerald-500/20'
                       }`}
@@ -425,22 +480,29 @@ export const EmployeeInvestigation: React.FC = () => {
                       <span className="text-[10px] font-normal uppercase tracking-wider">/ 100</span>
                     </div>
 
-                    <div>
+                    <div className="space-y-1">
                       <div className="font-bold text-slate-900 text-sm">
-                        {riskAssessment.risk_score >= 60
-                          ? 'High Contradiction Risk Flag'
-                          : riskAssessment.risk_score >= 30
-                          ? 'Moderate Inconsistency Detected'
-                          : 'Low Routine Risk - Clean Submission'}
+                        {riskAssessment.recommendation}
                       </div>
-                      <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                        Evaluated across deterministic contradiction rules, missing mandatory evidence, and policy coverage parameters.
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                            riskAssessment.human_review_required
+                              ? 'bg-amber-100 text-amber-800 border border-amber-200'
+                              : 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                          }`}
+                        >
+                          {riskAssessment.human_review_required ? 'Human Review Required' : 'Routine Officer Review'}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-500 leading-relaxed">
+                        {riskAssessment.explanation}
                       </p>
                     </div>
                   </div>
 
                   {/* Factor Breakdown */}
-                  {riskAssessment.factor_breakdown && riskAssessment.factor_breakdown.length > 0 && (
+                  {riskAssessment.factor_breakdown && riskAssessment.factor_breakdown.length > 0 ? (
                     <div>
                       <h4 className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">
                         Weighted Factor Breakdown
@@ -449,8 +511,8 @@ export const EmployeeInvestigation: React.FC = () => {
                         {riskAssessment.factor_breakdown.map((f, i) => (
                           <div key={i} className="p-2.5 rounded-lg bg-slate-50 border border-slate-100 flex items-center justify-between text-xs">
                             <div>
-                              <span className="font-semibold text-slate-800">{f.rule}</span>
-                              <div className="text-[11px] text-slate-500">{f.reason}</div>
+                              <span className="font-semibold text-slate-800">{f.factor || f.rule}</span>
+                              <div className="text-[11px] text-slate-500">{f.explanation || f.reason}</div>
                             </div>
                             <span className="font-mono font-bold text-rose-600 ml-3 shrink-0">
                               +{f.points} pts
@@ -458,6 +520,14 @@ export const EmployeeInvestigation: React.FC = () => {
                           </div>
                         ))}
                       </div>
+                    </div>
+                  ) : riskAssessment.assessment_complete && !riskAssessment.human_review_required ? (
+                    <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs">
+                      No weighted risk factors triggered across verified documentary checks.
+                    </div>
+                  ) : (
+                    <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs">
+                      Manual verification required due to incomplete evidence, unresolved findings, or policy coverage notes.
                     </div>
                   )}
                 </div>
